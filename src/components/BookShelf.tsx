@@ -1,0 +1,57 @@
+import type {CSSProperties} from 'react'
+import type {Book} from '../types'
+import '../shelf.css'
+const sizes = [ [51,238], [66,226], [55,233], [47,219], [68,253], [50,224],
+  [52,236], [48,213], [57,230], [57,219], [49,247], [55,225] ]
+const ink = ['#f4efe2','#243c4a','#162c35','#ece1bc','#25372d','#2f2929',
+  '#f3ede1','#3c3122','#eae6d5','#343c4b','#eceeee','#302a41']
+const series = ['DEMIAN','NATURE LIBRARY','ATOMIC HABITS','FICTION','SAPIENS','VIRGINIA WOOLF',
+  'TRAVEL ESSAY','ALMOND','SMALL THINGS','LITERATURE','HUMAN ACTS','BOOKS & CHANCE']
+function titleColumns(title: string) {
+  if (title.length < 10) return [title]
+  const mid = title.length / 2
+  const breaks = Array.from(title.matchAll(/\s+/g), match => match.index ?? 0)
+  const nearest = breaks.sort((a,b) => Math.abs(a-mid) - Math.abs(b-mid))[0] ?? Math.ceil(mid)
+  return [title.slice(0,nearest).trim(), title.slice(nearest).trim()]
+}
+function JacketPrint({design}:{design:number}) {
+  return <svg className="jacketPrint" viewBox="0 0 64 44" preserveAspectRatio="xMidYMid slice"
+    aria-hidden="true" fill="none" stroke="currentColor" strokeWidth=".8">
+    {design%4===0 ? Array.from({length:11},(_,i)=><circle key={i} cx="4" cy="45" r={9+i*4.4}/>) :
+      design%4===1 ? Array.from({length:8},(_,i)=><path key={i} d={`M-10 ${12+i*4}q13 -18 28 -3t31 0 32 -4`}/>) :
+      design%4===2 ? <>{Array.from({length:10},(_,i)=><path key={i} d={`m${i*8-26} 46 37-46`}/>)}</> :
+      <><circle cx="31" cy="23" r="16"/><circle cx="31" cy="23" r="11"/>
+        <path d="M0 36 64 12M0 39 64 15M9 43 58 1"/></>}
+  </svg>
+}
+function PrinterMark({variant}:{variant:number}) {
+  return <svg className="printerMark" width="17" height="16" viewBox="0 0 22 20" aria-hidden="true"
+    stroke="currentColor" fill="none" strokeWidth="1.2">
+    {variant % 4 === 0 ? <><path d="M2 16L11 2l9 14zM7 16l4-6 4 6"/></> :
+      variant % 4 === 1 ? <><path d="M2 10q7-10 14 0-7 10-14 0Zm14 0 4-4v8z"/><circle cx="7" cy="9" r=".8"/></> :
+      variant % 4 === 2 ? <><circle cx="8" cy="11" r="5"/><circle cx="14" cy="8" r="5"/></> :
+      <><path d="M3 4l8 4 8-4v11l-8 3-8-3zM11 8v10"/></>}
+  </svg>
+}
+export default function BookShelf({books,onSelect}: {books:Book[];onSelect:(book:Book)=>void}) {
+  return <div className="bookShelfWrapper" aria-label="책등 책장">
+    <div className="shelfStage"><div className="bookRow">
+      {books.map(book=>{
+        const design = book.design % 12
+        const [width,height] = sizes[design]
+        const customStyle = {'--spine-color':book.color,'--spine-ink':ink[design],
+          '--book-width':`${width}px`,'--book-height':`${height}px`,
+          '--title-size':`${book.title.length>10?13.2:book.title.length>7?15.5:book.title.length<4?25:19}px`} as CSSProperties
+        return <button className="bookSpine" data-design={design} style={customStyle} key={book.id}
+          onClick={()=>onSelect(book)} title={`${book.title} · ${book.author}`} aria-label={`${book.title} — ${book.author}`}>
+          <span className="spineSeries" aria-hidden="true">{series[design]}</span>
+          <span className="spineTitle" data-columns={titleColumns(book.title).length}>
+            {titleColumns(book.title).map((part,i)=><span key={i}>{part}</span>)}
+          </span><span className="spineAuthor">{book.author}</span>
+          <JacketPrint design={design}/>
+          <span className="spineImprint"><PrinterMark variant={design}/><span>{book.publisher}</span></span>
+        </button>
+      })}
+    </div></div><div className="shelfLedge" aria-hidden="true"/>
+  </div>
+}

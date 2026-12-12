@@ -1,0 +1,35 @@
+.themeArea .themeToggle {
+  position: relative;
+  isolation: isolate;
+  width: 71px;
+  height: 33px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid #ffffffed;
+  border-radius: 24px;
+  background: linear-gradient(108deg, #f5d8a9 1%, #debfed 32%, #b4bcf6 63%, #88cbe8);
+  box-shadow: 0 0 0 1px #94a9b54f, inset 0 1px 2px #899bb545, 0 2px 5px #14314917;
+}
+.themeArea .themeToggle[aria-checked='true'] {
+  background: linear-gradient(119deg, #201682, #4025b9 44%, #7541c7 85%, #573db4);
+}
+.toggleLandscape { position: absolute; inset: 0; width: 100%; height: 100%; }
+.themeToggle .toggleThumb {
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  background: #fffefd;
+  border: 1px solid #ffffff;
+  box-shadow: 1px 1px 3px #51476c35;
+  transition: transform .22s ease;
+}
+.themeArea .themeToggle[aria-checked='true'] .toggleThumb { transform: translateX(37px); }
+.themeToggle .nightStars, .themeToggle[aria-checked='true'] .dayClouds { opacity: 0; }
+.themeToggle[aria-checked='true'] .nightStars { opacity: 1; }
+.themeToggle .nightStars, .themeToggle .dayClouds { transition: opacity .18s; }
+@media (prefers-reduced-motion: reduce) {
+  .themeToggle .toggleThumb, .themeToggle .nightStars, .themeToggle .dayClouds { transition: none; }
+}
