@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" width="600" height="600">
+  <title>Midnight Blue — original archive pressing, side A</title>
+  <defs>
+    <radialGradient id="resin" cx=".43" cy=".37" r=".66"><stop stop-color="#174d60"/><stop offset=".72" stop-color="#073549"/><stop offset=".95" stop-color="#103f52"/><stop offset="1" stop-color="#082c3e"/></radialGradient>
+    <linearGradient id="beam" x2=".82" y2="1"><stop stop-color="#8fabb8" stop-opacity=".08"/><stop offset=".44" stop-color="#88b0bf" stop-opacity=".52"/><stop offset=".83" stop-color="#5e93a7" stop-opacity=".27"/><stop offset="1" stop-color="#7da2b2" stop-opacity=".08"/></linearGradient>
+    <linearGradient id="paper" x2=".95" y2="1"><stop stop-color="#e2e9e7"/><stop offset=".7" stop-color="#ccd8d8"/><stop offset="1" stop-color="#b2c6c9"/></linearGradient>
+    <filter id="soft"><feGaussianBlur stdDeviation="3"/></filter>
+    <clipPath id="disc"><circle cx="300" cy="300" r="298"/></clipPath>
+  </defs>
+  <g clip-path="url(#disc)">
+    <circle cx="300" cy="300" r="299" fill="url(#resin)"/>
+    <g filter="url(#soft)">
+      <path d="M300 300 582 70 645 207 638 264Z" fill="url(#beam)"/>
+      <path d="M300 300 562 84 592 118Z" fill="#8bb3bf" opacity=".13"/>
+      <path d="M300 300 564 218 627 256Z" fill="#aac7d0" opacity=".09"/>
+      <path d="M300 300 -28 370 45 537Z" fill="#78a4b5" opacity=".23"/>
+      <path d="M300 300 236 -10 141 -10Z" fill="#00283c" opacity=".65"/>
+    </g>
+    <g fill="none" stroke="#a7c4cb" stroke-width=".78">
+      <circle cx="300" cy="300" r="106" opacity="0.39"/>
+      <circle cx="300" cy="300" r="110.5" opacity="0.46"/>
+      <circle cx="300" cy="300" r="115" opacity="0.35"/>
+      <circle cx="300" cy="300" r="119.5" opacity="0.47"/>
+      <circle cx="300" cy="300" r="124" opacity="0.43"/>
+      <circle cx="300" cy="300" r="128.5" opacity="0.39"/>
+      <circle cx="300" cy="300" r="133" opacity="0.46"/>
+      <circle cx="300" cy="300" r="137.5" opacity="0.35"/>
+      <circle cx="300" cy="300" r="142" opacity="0.47"/>
+      <circle cx="300" cy="300" r="146.5" opacity="0.43"/>
+      <circle cx="300" cy="300" r="151" opacity="0.39"/>
+      <circle cx="300" cy="300" r="155.5" opacity="0.46"/>
+      <circle cx="300" cy="300" r="160" opacity="0.35"/>
+      <circle cx="300" cy="300" r="164.5" opacity="0.47"/>
+      <circle cx="300" cy="300" r="169" opacity="0.43"/>
+      <circle cx="300" cy="300" r="173.5" opacity="0.39"/>
+      <circle cx="300" cy="300" r="178" opacity="0.46"/>
+      <circle cx="300" cy="300" r="182.5" opacity="0.35"/>
+      <circle cx="300" cy="300" r="187" opacity="0.47"/>
+      <circle cx="300" cy="300" r="191.5" opacity="0.43"/>
+      <circle cx="300" cy="300" r="196" opacity="0.39"/>
+      <circle cx="300" cy="300" r="200.5" opacity="0.46"/>
+      <circle cx="300" cy="300" r="205" opacity="0.35"/>
+      <circle cx="300" cy="300" r="209.5" opacity="0.47"/>
+      <circle cx="300" cy="300" r="214" opacity="0.43"/>
+      <circle cx="300" cy="300" r="218.5" opacity="0.39"/>
+      <circle cx="300" cy="300" r="223" opacity="0.46"/>
+      <circle cx="300" cy="300" r="227.5" opacity="0.35"/>
+      <circle cx="300" cy="300" r="232" opacity="0.47"/>
+      <circle cx="300" cy="300" r="236.5" opacity="0.43"/>
+      <circle cx="300" cy="300" r="241" opacity="0.39"/>
+      <circle cx="300" cy="300" r="245.5" opacity="0.46"/>
+      <circle cx="300" cy="300" r="250" opacity="0.35"/>
+      <circle cx="300" cy="300" r="254.5" opacity="0.47"/>
+      <circle cx="300" cy="300" r="259" opacity="0.43"/>
+      <circle cx="300" cy="300" r="263.5" opacity="0.39"/>
+      <circle cx="300" cy="300" r="268" opacity="0.46"/>
+      <circle cx="300" cy="300" r="272.5" opacity="0.35"/>
+      <circle cx="300" cy="300" r="277" opacity="0.47"/>
+      <circle cx="300" cy="300" r="281.5" opacity="0.43"/>
+      <circle cx="300" cy="300" r="286" opacity="0.39"/>
+      <circle cx="300" cy="300" r="290.5" opacity="0.46"/>
+      <circle cx="300" cy="300" r="295" opacity="0.35"/>
+    </g>
+    <g fill="none" stroke="#092d40"><circle cx="300" cy="300" r="267" stroke-width="2"/><circle cx="300" cy="300" r="241"/><circle cx="300" cy="300" r="198" stroke-width="2.1"/><circle cx="300" cy="300" r="150" stroke-width="1.5"/></g>
+    <circle cx="300" cy="300" r="297.8" fill="none" stroke="#062c3d" stroke-width="3.8"/>
+    <circle cx="300" cy="300" r="294.4" fill="none" stroke="#7fa5b2" stroke-opacity=".5"/>
+    <circle cx="300" cy="300" r="101.5" fill="#052a3c" stroke="#698d9a" stroke-width="1.6"/>
+    <circle cx="300" cy="300" r="95.5" fill="url(#paper)"/>
+    <g fill="none" stroke="#6d8b96" stroke-width=".75"><circle cx="300" cy="300" r="91.5"/><circle cx="300" cy="300" r="86.7"/></g>
+    <g text-anchor="middle" fill="#214858" font-family="Arial,sans-serif"><text x="300" y="244" font-size="6.3" letter-spacing="2.5">ORIGINAL PRESSING</text><path d="M267 252h66" stroke="#52747f" stroke-width=".8"/>
+      <text x="300" y="281" font-family="Georgia,serif" font-size="24" font-weight="700" letter-spacing="0.02em">re:cord.</text>
+      <text x="300" y="328" font-size="7" letter-spacing="3">SIDE A</text><text x="300" y="345" font-size="5.8" letter-spacing="1.8">33⅓ RPM · STEREO</text><text x="300" y="367" font-size="5" letter-spacing="2">RC — 001</text></g>
+    <circle cx="300" cy="300" r="5.3" fill="#0c3042" stroke="#a3b6bc" stroke-width="1.3"/>
+  </g>
+</svg>
