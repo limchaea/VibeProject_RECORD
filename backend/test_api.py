@@ -1,0 +1,142 @@
+"""In-process API tests: python -m unittest backend.test_api (no server required)."""
+import asyncio
+from datetime import datetime
+from http.cookies import SimpleCookie
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
+from . import storage
+from .accounts import COOKIE, _auth_attempts
+from .demo import BOOKS, KST
+from .main import app
+class Browser:
+    def __init__(self):
+        self.token = ''
+    async def call(self, method, path, payload=None, *, origin=None, scheme='http'):
+        body = b'' if payload is None else json.dumps(payload).encode()
+        headers = [(b'host', b'app.test')]
+        if payload is not None:
+            headers.append((b'content-type', b'application/json'))
+        if self.token:
+            headers.append((b'cookie', f'{COOKIE}={self.token}'.encode()))
+        if origin:
+            headers.append((b'origin', origin.encode()))
+        scope = {
+            'type': 'http', 'asgi': {'version': '3.0', 'spec_version': '2.4'},
+            'http_version': '1.1', 'method': method, 'scheme': scheme,
+            'path': '/api/' + path, 'query_string': b'', 'headers': headers,
+            'client': ('127.0.0.1', 1234), 'server': ('app.test', 443 if scheme == 'https' else 80),
+        }
+        sent = []
+        received = False
+        async def receive():
+            nonlocal received
+            if not received:
+                received = True
+                return {'type': 'http.request', 'body': body, 'more_body': False}
+            await asyncio.Event().wait()
+        async def send(message):
+            sent.append(message)
+        await asyncio.wait_for(app(scope, receive, send), timeout=10)
+        response = dict(sent[0]['headers'])
+        if b'set-cookie' in response:
+            self.token = SimpleCookie(response[b'set-cookie'].decode())[COOKIE].value
+        content = b''.join(item.get('body', b'') for item in sent[1:])
+        return sent[0]['status'], json.loads(content), response
+class ReadingArchiveTests(IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        tmp = self.enterContext(TemporaryDirectory())
+        self.enterContext(patch.object(storage, 'DB_PATH', str(Path(tmp) / 'test.db')))
+        _auth_attempts.clear()
+        await self.enterAsyncContext(app.router.lifespan_context(app))
+        self.reader = Browser()
+    async def get_workspace(self, browser=None):
+        status, payload, headers = await (browser or self.reader).call('GET', 'workspace')
+        self.assertEqual(status, 200, payload)
+        self.assertEqual(headers[b'cache-control'], b'private, no-store')
+        return payload
+    async def test_guest_demo_shelf_is_personal_and_persistent(self):
+        start_day = datetime.now(KST).date().isoformat()
+        status, demo, headers = await self.reader.call('GET', 'workspace', scheme='https')
+        self.assertEqual(status, 200)
+        for attr in (b'HttpOnly', b'SameSite=lax', b'Secure'):
+            self.assertIn(attr, headers[b'set-cookie'])
+        self.assertTrue(demo['user']['isGuest'] and demo['user']['isDemo'])
+        self.assertEqual([b['title'] for b in demo['books']], [b[0] for b in BOOKS])
+        self.assertEqual([b['design'] for b in demo['books']], list(range(12)))
+        self.assertEqual(len(demo['entries']), 3)
+        self.assertTrue(all(e['isDemo'] and e['kind'] != 'quote' for e in demo['entries']))
+        self.assertIn(demo['entries'][0]['date'], {start_day, datetime.now(KST).date().isoformat()})
+        status, book, _ = await self.reader.call('POST', 'books', {'title': '내 책', 'author': '기록자'})
+        self.assertEqual(status, 201)
+        self.assertIn(book['id'], [b['id'] for b in (await self.get_workspace())['books']])
+        stranger = Browser()
+        other_demo = await self.get_workspace(stranger)
+        self.assertNotEqual(demo['user']['id'], other_demo['user']['id'])
+        self.assertEqual(len(other_demo['books']), 12)
+        self.assertEqual((await stranger.call('DELETE', f'books/{book["id"]}'))[0], 404)
+        self.assertEqual((await stranger.call('DELETE', f'entries/{demo["entries"][0]["id"]}'))[0], 404)
+        foreign = {'bookId': book['id'], 'kind': 'thought', 'text': '메모', 'date': start_day}
+        self.assertEqual((await stranger.call('POST', 'entries', foreign))[0], 404)
+    async def test_signup_blank_logout_revoke_and_login_restore(self):
+        await self.get_workspace()
+        guest_token = self.reader.token
+        auth = {'email': ' Reader@Example.com ', 'password': 'my-private-password', 'name': ' 독자 '}
+        status, result, _ = await self.reader.call('POST', 'auth/signup', auth)
+        self.assertEqual(status, 201, result)
+        self.assertNotEqual(guest_token, self.reader.token)
+        self.assertEqual(result['user']['name'], '독자')
+        self.assertEqual(result['user']['email'], 'reader@example.com')
+        self.assertEqual(set(result['user']), {'id', 'name', 'email', 'isGuest', 'isDemo'})
+        shelf = await self.get_workspace()
+        self.assertFalse(shelf['user']['isGuest'])
+        self.assertEqual((shelf['books'], shelf['entries']), ([], []))
+        self.assertEqual((await self.reader.call('PUT', 'preferences', {'theme': 'dark'}))[0], 200)
+        self.assertEqual((await self.reader.call('POST', 'books', {'title': '개인 책', 'author': '독자'}))[0], 201)
+        user_token = self.reader.token
+        self.assertEqual((await self.reader.call('POST', 'auth/logout'))[0], 200)
+        self.assertEqual(self.reader.token, '')
+        expired = Browser()
+        expired.token = user_token
+        self.assertEqual((await expired.call('PUT', 'preferences', {'theme': 'light'}))[0], 401)
+        status, result, _ = await self.reader.call('POST', 'auth/login', auth)
+        self.assertEqual(status, 200, result)
+        self.assertNotEqual(self.reader.token, user_token)
+        restored = await self.get_workspace()
+        self.assertEqual(restored['theme'], 'dark')
+        self.assertEqual(restored['books'][0]['title'], '개인 책')
+        self.assertEqual((await self.reader.call('POST', 'auth/signup', auth))[0], 409)
+    async def test_record_validation_sorting_update_and_cascade(self):
+        await self.get_workspace()
+        status, book, _ = await self.reader.call('POST', 'books', dict(title='새 책', author='저자', totalPages=100))
+        self.assertEqual(status, 201)
+        session = dict(bookId=book['id'], kind='session', date='2000-02-29', page=42)
+        thought = dict(bookId=book['id'], kind='thought', date='2000-03-01', text='나의 생각')
+        self.assertEqual((await self.reader.call('POST', 'entries', {**session, 'date': '2001-02-29'}))[0], 422)
+        self.assertEqual((await self.reader.call('POST', 'entries', {**session, 'page': 101}))[0], 422)
+        self.assertEqual((await self.reader.call('POST', 'entries', {**thought, 'text': '  '}))[0], 422)
+        status, older, _ = await self.reader.call('POST', 'entries', session)
+        self.assertEqual(status, 201, older)
+        status, newer, _ = await self.reader.call('POST', 'entries', thought)
+        self.assertEqual(status, 201, newer)
+        self.assertFalse(newer['isDemo'])
+        self.assertIsNone(newer['page'])
+        journal = [e for e in (await self.get_workspace())['entries'] if e['bookId'] == book['id']]
+        self.assertEqual([e['id'] for e in journal], [newer['id'], older['id']])
+        status, revised, _ = await self.reader.call('PUT', f'entries/{newer["id"]}', {**thought, 'text': '고친 생각'})
+        self.assertEqual(status, 200)
+        self.assertEqual(revised['createdAt'], newer['createdAt'])
+        self.assertEqual(revised['text'], '고친 생각')
+        self.assertEqual((await self.reader.call('DELETE', f'entries/{newer["id"]}'))[0], 200)
+        self.assertEqual((await self.reader.call('DELETE', f'books/{book["id"]}'))[0], 200)
+        self.assertFalse(any(e['bookId'] == book['id'] for e in (await self.get_workspace())['entries']))
+    async def test_cross_origin_writes_and_private_validation_errors(self):
+        await self.get_workspace()
+        status, _, _ = await self.reader.call('PUT', 'preferences', {'theme': 'dark'}, origin='https://other.test')
+        self.assertEqual(status, 403)
+        status, error, _ = await self.reader.call('POST', 'auth/signup', {'email': 'reader@example.com', 'password': 'secret'})
+        self.assertEqual(status, 422)
+        self.assertNotIn('secret', json.dumps(error))
+        self.assertTrue(all('input' not in entry for entry in error['detail']))

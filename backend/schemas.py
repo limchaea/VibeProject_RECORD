@@ -1,0 +1,89 @@
+import re
+from datetime import date
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+Theme = Literal['light', 'dark', 'system']
+Page = Annotated[int, Field(strict=True, ge=1, le=100_000)]
+
+
+class CleanText(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+
+class BookInput(CleanText):
+    title: str = Field(min_length=1, max_length=250)
+    author: str = Field(min_length=1, max_length=160)
+    publisher: str = Field(default='', max_length=160)
+    genre: str = Field(default='', max_length=100)
+    status: Literal['reading', 'finished', 'planned'] = 'planned'
+    totalPages: int = Field(default=0, strict=True, ge=0, le=100_000)
+    description: str = Field(default='', max_length=10000)
+    color: str = Field(default='#3E4A87', pattern=r'^#[0-9A-Fa-f]{6}$')
+    design: int = Field(default=0, strict=True, ge=0, le=11)
+    isbn: str | None = Field(default=None, max_length=32)
+
+    @field_validator('isbn')
+    @classmethod
+    def normalize_isbn(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        digits = re.sub(r'[\s-]', '', value).upper()
+        if not re.fullmatch(r'(?:[0-9]{9}[0-9X]|[0-9]{13})', digits):
+            raise ValueError('ISBN은 10자리 또는 13자리로 입력해 주세요.')
+        return digits
+
+
+class EntryInput(CleanText):
+    bookId: int = Field(strict=True, gt=0, le=2**63 - 1)
+    kind: Literal['session', 'quote', 'thought']
+    date: str = Field(pattern=r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    text: str = Field(default='', max_length=20000)
+    page: Page | None = None
+    place: str = Field(default='', max_length=160)
+    weather: str = Field(default='', max_length=100)
+    music: str = Field(default='', max_length=240)
+    mood: str = Field(default='', max_length=100)
+
+    @field_validator('date')
+    @classmethod
+    def calendar_day(cls, value: str) -> str:
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError('올바른 기록 날짜를 입력해 주세요.') from exc
+        return value
+
+    @model_validator(mode='after')
+    def minimum_content(self):
+        if not self.text and not (self.kind == 'session' and self.page is not None):
+            raise ValueError('독서 기록에는 끝 페이지나 내용을, 문장과 생각에는 내용을 입력해 주세요.')
+        return self
+
+
+class ThemeInput(BaseModel):
+    theme: Theme
+
+
+class LoginInput(BaseModel):
+    email: str = Field(max_length=254)
+    password: str = Field(min_length=1, max_length=256)
+
+    @field_validator('email')
+    @classmethod
+    def normalize_email(cls, value: str) -> str:
+        value = value.strip().lower()
+        if not re.fullmatch(r'[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+', value):
+            raise ValueError('올바른 이메일 주소를 입력해 주세요.')
+        return value
+
+
+class SignupInput(LoginInput):
+    password: str = Field(min_length=8, max_length=256)
+    name: str | None = Field(default=None, max_length=80)
+
+    @field_validator('name')
+    @classmethod
+    def trim_name(cls, value: str | None) -> str | None:
+        return (value.strip() or None) if value else None
