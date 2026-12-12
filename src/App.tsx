@@ -47,10 +47,17 @@ export default function App() {
     <a className="skipLink" href="#mainContent" onClick={event=>{
       event.preventDefault(); document.getElementById('mainContent')?.focus()
     }}>본문으로 바로가기</a>
+    <div className="recordStage" aria-hidden="true">
+      <div className="recordRotor">
+        <img className="recordDisc" src={`${import.meta.env.BASE_URL}artwork/vinyl.png`} alt=""/>
+      </div>
+    </div>
     <Sidebar section={section} navigate={navigate} user={data?.user} menuOpen={menuOpen}
       close={()=>setMenuOpen(false)} account={()=>{setMenuOpen(false);setDialog({type:'auth'})}} />
     <div className="contentShell">
-      <header className="topBar"><div className="breadcrumb">
+      <header className="topBar"><button className="topBrand" onClick={()=>navigate('library')} aria-label="re:cord. 내 서재">
+        <span className="topBrandMark">re:cord.</span><span className="topBrandTagline">A Personal Reading Archive</span>
+      </button><div className="breadcrumb">
         <button className="mobileMenu" aria-label="서재 메뉴 열기" aria-expanded={menuOpen} onClick={()=>setMenuOpen(true)}>
           <Icon name="menu" size={19}/></button>
         <span className="breadcrumbIcon"><Icon name="archive" size={14}/></span>

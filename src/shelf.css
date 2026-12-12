@@ -43,6 +43,6 @@
 .bookSpine:focus-visible{outline:2px solid var(--color-accent);outline-offset:1px}.shelfLedge{width:100%;height:10px;
   border-top:1px solid #c0ccd4;border-bottom:1px solid #aab9c2;background:linear-gradient(#d6dfe5,#dfe6ea 35%,#b2c2cc 90%,#a5b8c3)}
 :root[data-theme=dark] .shelfLedge{background:linear-gradient(#546873,#3b505d 65%,#263b49);border-color:#465a66}
-@media(min-width:1600px){.bookSpine{width:calc(var(--book-width)*1.18);height:calc(var(--book-height)*1.16)}.spineTitle{font-size:calc(var(--title-size)*1.16)}.bookRow{min-height:288px}}
-@media(max-width:1100px){.bookSpine{width:calc(var(--book-width)*.87)}.shelfStage{padding-left:25px;padding-right:25px}.spineAuthor{right:3px}}
-@media(max-width:640px){.bookSpine{height:calc(var(--book-height)*.94);width:calc(var(--book-width)*.84)}.bookRow{min-height:230px}.shelfStage{padding-left:20px;padding-right:20px}.spineTitle{font-size:calc(var(--title-size)*.94)}}
+@media(min-width:1600px){.bookSpine{height:calc(var(--book-height)*1.16)}.spineTitle{font-size:calc(var(--title-size)*1.16)}.bookRow{min-height:288px}}
+@media(max-width:1100px){.bookSpine{width:calc(var(--book-width)*.95)}.shelfStage{padding-left:25px;padding-right:25px}.spineAuthor{right:3px}}
+@media(max-width:640px){.bookSpine{height:calc(var(--book-height)*.94);width:calc(var(--book-width)*.9)}.bookRow{min-height:230px}.shelfStage{padding-left:20px;padding-right:20px}.spineTitle{font-size:calc(var(--title-size)*.94)}}

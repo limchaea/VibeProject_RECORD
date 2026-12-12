@@ -9,6 +9,8 @@ export function useTheme(workspace: Workspace | null) {
   const [message, setMessage] = useState('')
   const lock = useRef(false)
   const owner = useRef<number>()
+  const themeInitialized = useRef(false)
+  const transitionTimer = useRef<number>()
   const dark = theme === 'dark' || (theme === 'system' && systemDark)
 
   useLayoutEffect(() => {
@@ -18,9 +20,25 @@ export function useTheme(workspace: Workspace | null) {
   }, [workspace?.user.id, workspace?.theme])
 
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
-    document.documentElement.style.colorScheme = dark ? 'dark' : 'light'
+    const root = document.documentElement
+    const next = dark ? 'dark' : 'light'
+    if (root.dataset.theme !== next) {
+      if (themeInitialized.current) {
+        root.classList.add('theme-transitioning')
+        void root.offsetWidth
+        window.clearTimeout(transitionTimer.current)
+        transitionTimer.current = window.setTimeout(() => root.classList.remove('theme-transitioning'), 1250)
+      }
+      root.dataset.theme = next
+    }
+    root.style.colorScheme = next
+    themeInitialized.current = true
   }, [dark])
+
+  useEffect(() => () => {
+    window.clearTimeout(transitionTimer.current)
+    document.documentElement.classList.remove('theme-transitioning')
+  }, [])
 
   useEffect(() => {
     const query = matchMedia('(prefers-color-scheme: dark)')

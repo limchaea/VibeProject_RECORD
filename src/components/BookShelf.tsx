@@ -40,7 +40,7 @@ export default function BookShelf({books,onSelect}: {books:Book[];onSelect:(book
         const design = book.design % 12
         const [width,height] = sizes[design]
         const customStyle = {'--spine-color':book.color,'--spine-ink':ink[design],
-          '--book-width':`${width}px`,'--book-height':`${height}px`,
+          '--book-width':`${Math.round(width * .75)}px`,'--book-height':`${height}px`,
           '--title-size':`${book.title.length>10?13.2:book.title.length>7?15.5:book.title.length<4?25:19}px`} as CSSProperties
         return <button className="bookSpine" data-design={design} style={customStyle} key={book.id}
           onClick={()=>onSelect(book)} title={`${book.title} · ${book.author}`} aria-label={`${book.title} — ${book.author}`}>
