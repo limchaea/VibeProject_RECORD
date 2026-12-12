@@ -2,7 +2,8 @@ import os
 import sqlite3
 from contextlib import closing
 
-DB_PATH = os.getenv('RECORD_DB_PATH', '/workspace/data/app.db')
+PROJECT_DATA_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data')
+DB_PATH = os.getenv('RECORD_DB_PATH', os.path.join(PROJECT_DATA_DIR, 'app.db'))
 
 SCHEMA = '''
 CREATE TABLE IF NOT EXISTS users (

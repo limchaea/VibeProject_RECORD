@@ -1,6 +1,6 @@
 # RE:CORD. 백엔드
 
-플랫폼의 FastAPI와 SQLite를 사용합니다. 데이터베이스는 기본적으로 `/workspace/data/app.db`에 생성되며 `RECORD_DB_PATH`로 변경할 수 있습니다. HTTPS를 프록시에서 종료하는 배포 환경에서는 `RECORD_SECURE_COOKIES=1`을 설정해 세션 쿠키에 `Secure`를 강제할 수 있습니다.
+플랫폼의 FastAPI와 SQLite를 사용합니다. 데이터베이스는 기본적으로 프로젝트 루트의 `data/app.db`에 생성되며 `RECORD_DB_PATH`로 변경할 수 있습니다. HTTPS를 프록시에서 종료하는 배포 환경에서는 `RECORD_SECURE_COOKIES=1`을 설정해 세션 쿠키에 `Secure`를 강제할 수 있습니다.
 
 ## 연동 규약
 
