@@ -16,6 +16,7 @@ class BookInput(CleanText):
     title: str = Field(min_length=1, max_length=250)
     author: str = Field(min_length=1, max_length=160)
     publisher: str = Field(default='', max_length=160)
+    category: str = Field(default='', max_length=100)
     genre: str = Field(default='', max_length=100)
     status: Literal['reading', 'finished', 'planned'] = 'planned'
     totalPages: int = Field(default=0, strict=True, ge=0, le=100_000)
@@ -23,6 +24,23 @@ class BookInput(CleanText):
     color: str = Field(default='#3E4A87', pattern=r'^#[0-9A-Fa-f]{6}$')
     design: int = Field(default=0, strict=True, ge=0, le=11)
     isbn: str | None = Field(default=None, max_length=32)
+    translator: str = Field(default='', max_length=160)
+    publicationDate: str = Field(default='', max_length=40)
+    series: str = Field(default='', max_length=160)
+    language: str = Field(default='', max_length=80)
+    bookInfo: str = Field(default='', max_length=1000)
+    format: str = Field(default='', max_length=80)
+    year: int | None = Field(default=None, strict=True, ge=0, le=9999)
+    currentPage: int | None = Field(default=None, strict=True, ge=1, le=100_000)
+    startDate: str = Field(default='', max_length=40)
+    endDate: str = Field(default='', max_length=40)
+    rating: int | None = Field(default=None, strict=True, ge=0, le=5)
+    finished: bool = False
+    collect: bool = False
+    favorite: bool = False
+    url: str = Field(default='', max_length=2000)
+    playlistUrl: str = Field(default='', max_length=2000)
+    coverUrl: str = Field(default='', max_length=2000)
 
     @field_validator('isbn')
     @classmethod
@@ -87,3 +105,32 @@ class SignupInput(LoginInput):
     @classmethod
     def trim_name(cls, value: str | None) -> str | None:
         return (value.strip() or None) if value else None
+
+
+class RecordInput(CleanText):
+    bookId: int = Field(strict=True, gt=0, le=2**63 - 1)
+    content: str = Field(default='', max_length=20000)
+    text: str = Field(default='', max_length=20000)
+    thoughts: str = Field(default='', max_length=20000)
+    category: Literal['highlight', 'favorite'] = 'highlight'
+    favorite: bool = False
+    word: str = Field(default='', max_length=300)
+    meaning: str = Field(default='', max_length=2000)
+    sentence: str = Field(default='', max_length=5000)
+    date: str = Field(default_factory=lambda: date.today().isoformat(), pattern=r'^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+    title: str = Field(default='', max_length=250)
+    page: Page | None = None
+    notes: str = Field(default='', max_length=20000)
+    place: str = Field(default='', max_length=160)
+    weather: str = Field(default='', max_length=100)
+    music: str = Field(default='', max_length=240)
+    mood: str = Field(default='', max_length=100)
+
+    @field_validator('date')
+    @classmethod
+    def valid_record_date(cls, value: str) -> str:
+        try:
+            date.fromisoformat(value)
+        except ValueError as exc:
+            raise ValueError('올바른 기록 날짜를 입력해 주세요.') from exc
+        return value

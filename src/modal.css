@@ -1,117 +1,744 @@
 .workspaceModal {
-  --modalAccent: var(--color-primary, #24557a);
-  --modalPrimaryText: var(--color-on-primary, #fff);
-  --modalDangerText: #b2342b;
-  box-sizing: border-box;
-  position: fixed;
-  inset: 0;
-  z-index: 1000;
-  width: min(calc(100% - 36px), 640px);
-  max-width: none;
-  max-height: calc(100vh - 36px);
-  max-height: calc(100dvh - 36px);
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--color-border, #dbe2ea);
-  border-radius: 16px;
-  background: var(--color-surface, #fff);
-  color: var(--color-text, #263746);
-  box-shadow: 0 24px 88px #111c3860;
-  font-family: inherit;
+    --modalAccent: var(--color-primary, #24557a);
+    --modalPrimaryText: var(--color-on-primary, #fff);
+    --modalDangerText: #b2342b;
+    box-sizing: border-box;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    width: min(calc(100% - 36px), 640px);
+    max-width: none;
+    max-height: calc(100vh - 36px);
+    max-height: calc(100dvh - 36px);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 16px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text, #263746);
+    box-shadow: 0 24px 88px #111c3860;
+    font-family: inherit;
 }
-.workspaceModal[open] { display: flex; flex-direction: column; animation: workspaceModalEnter .18s ease-out; }
-.workspaceModalCompact { width: min(calc(100% - 36px), 460px); }
-.workspaceModal::backdrop { background: #0b14297a; backdrop-filter: blur(3px); }
-@keyframes workspaceModalEnter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-.workspaceModal *, .workspaceModal *::before, .workspaceModal *::after { box-sizing: border-box; }
-.workspaceModal :focus-visible { outline: 2px solid var(--modalAccent); outline-offset: 2px; }
-.workspaceModal h2:focus, .workspaceModal .modalError:focus { outline: none; }
-.modalHeader, .modalBody { padding: 22px 26px; }
-.modalHeader { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; border-bottom: 1px solid var(--color-border, #dbe2ea); }
-.modalHeader > div { min-width: 0; }
-.modalHeader h2 { margin: 5px 0 0; font-size: clamp(1.25rem, 4vw, 1.55rem); line-height: 1.25; letter-spacing: -.035em; overflow-wrap: anywhere; }
-.modalEyebrow { margin: 0; color: var(--color-muted, #566476); font-size: .68rem; font-weight: 750; letter-spacing: .12em; }
-.modalClose, .modalButton {
-  display: inline-flex;
-  justify-content: center;
-  align-items: center;
-  gap: 5px;
-  min-height: 38px;
-  padding: 7px 13px;
-  border: 1px solid var(--color-border, #dbe2ea);
-  border-radius: 8px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  font-size: .875rem;
-  font-weight: 650;
-  line-height: 1.3;
-  cursor: pointer;
+.workspaceModal[open] {
+    display: flex;
+    flex-direction: column;
+    animation: workspaceModalEnter 0.18s ease-out;
 }
-.modalClose { width: 38px; flex: 0 0 38px; padding: 0; }
-.modalClose:hover:not(:disabled), .modalButton:hover:not(:disabled) { background: var(--color-bg, #f2f5f8); }
-.modalClose:disabled, .modalButton:disabled, .modalSegments button:disabled { opacity: .55; cursor: not-allowed; }
-.modalBody { min-height: 0; overflow: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 16px; }
-.modalContent { display: grid; gap: 16px; }
-.modalContent[hidden] { display: none; }
-.modalHint, .modalEmpty, .modalProse { margin: 0; font-size: .9rem; line-height: 1.6; overflow-wrap: anywhere; }
-.modalHint, .modalEmpty { color: var(--color-muted, #566476); }
-.modalProse { white-space: pre-wrap; }
-.modalEmpty { padding: 15px; border: 1px dashed var(--color-border, #dbe2ea); border-radius: 9px; }
-.modalActions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
-.modalPrimary, .modalPrimary:hover:not(:disabled) { background: var(--modalAccent); border-color: var(--modalAccent); color: var(--modalPrimaryText); }
-.modalPrimary:hover:not(:disabled), .modalDanger:hover:not(:disabled) { filter: brightness(.9); }
-.modalRemove { margin-inline-end: auto; color: var(--modalDangerText); }
-.modalDanger, .modalDanger:hover:not(:disabled) { background: #a72926; border-color: #a72926; color: #fff; }
-.modalFields { display: grid; gap: 14px; min-inline-size: 0; padding: 0; margin: 0; border: 0; }
-.modalGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.modalField { min-width: 0; display: grid; gap: 5px; align-content: start; }
-.modalField label { font-size: .8rem; font-weight: 700; }
+.workspaceModalCompact {
+    width: min(calc(100% - 36px), 460px);
+}
+.workspaceModalBookDetail {
+    width: min(calc(100% - 40px), 1040px);
+}
+.workspaceModal::backdrop {
+    background: #0b14297a;
+    backdrop-filter: blur(3px);
+}
+@keyframes workspaceModalEnter {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+.workspaceModal *,
+.workspaceModal *::before,
+.workspaceModal *::after {
+    box-sizing: border-box;
+}
+.workspaceModal :focus-visible {
+    outline: 2px solid var(--modalAccent);
+    outline-offset: 2px;
+}
+.workspaceModal h2:focus,
+.workspaceModal .modalError:focus {
+    outline: none;
+}
+.modalHeader,
+.modalBody {
+    padding: 22px 26px;
+}
+.modalHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 14px;
+    border-bottom: 1px solid var(--color-border, #dbe2ea);
+}
+.modalHeader > div {
+    min-width: 0;
+}
+.modalHeader h2 {
+    margin: 5px 0 0;
+    font-size: clamp(1.25rem, 4vw, 1.55rem);
+    line-height: 1.25;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+}
+.modalEyebrow {
+    margin: 0;
+    color: var(--color-muted, #566476);
+    font-size: 0.68rem;
+    font-weight: 750;
+    letter-spacing: 0.12em;
+}
+.modalClose,
+.modalButton {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    gap: 5px;
+    min-height: 38px;
+    padding: 7px 13px;
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 8px;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 650;
+    line-height: 1.3;
+    cursor: pointer;
+}
+.modalClose {
+    width: 38px;
+    flex: 0 0 38px;
+    padding: 0;
+}
+.modalClose:hover:not(:disabled),
+.modalButton:hover:not(:disabled) {
+    background: var(--color-bg, #f2f5f8);
+}
+.modalClose:disabled,
+.modalButton:disabled,
+.modalSegments button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+.modalBody {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+}
+.modalContent {
+    display: grid;
+    gap: 16px;
+}
+.modalContent[hidden] {
+    display: none;
+}
+.modalHint,
+.modalEmpty,
+.modalProse {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+}
+.modalHint,
+.modalEmpty {
+    color: var(--color-muted, #566476);
+}
+.modalProse {
+    white-space: pre-wrap;
+}
+.modalEmpty {
+    padding: 15px;
+    border: 1px dashed var(--color-border, #dbe2ea);
+    border-radius: 9px;
+}
+.modalActions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.modalPrimary,
+.modalPrimary:hover:not(:disabled) {
+    background: var(--modalAccent);
+    border-color: var(--modalAccent);
+    color: var(--modalPrimaryText);
+}
+.modalPrimary:hover:not(:disabled),
+.modalDanger:hover:not(:disabled) {
+    filter: brightness(0.9);
+}
+.modalRemove {
+    margin-inline-end: auto;
+    color: var(--modalDangerText);
+}
+.modalDanger,
+.modalDanger:hover:not(:disabled) {
+    background: #a72926;
+    border-color: #a72926;
+    color: #fff;
+}
+.modalFields {
+    display: grid;
+    gap: 14px;
+    min-inline-size: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+}
+.modalEditorSection {
+    display: grid;
+    gap: 12px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border, #dbe2ea);
+}
+.modalEditorSection[hidden] {
+    display: none;
+}
+.modalEditorTabs {
+    margin-block: 2px 4px;
+}
+.modalEditorHeading {
+    margin: 0;
+    color: var(--color-text, #263746);
+    font-size: 0.86rem;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+}
+.modalPropertyList {
+    display: grid;
+}
+.modalPropertyRow {
+    display: grid;
+    grid-template-columns: minmax(120px, 0.38fr) minmax(0, 1fr);
+    align-items: center;
+    gap: 14px;
+    min-height: 48px;
+    padding: 5px 0;
+    border-bottom: 1px solid color-mix(in srgb, var(--color-border, #dbe2ea) 70%, transparent);
+}
+.modalPropertyRow > span:first-child {
+    color: var(--color-muted, #566476);
+    font-size: 0.9rem;
+}
+.modalPropertyRow .modalField {
+    display: block;
+}
+.modalPropertyRow .modalField > label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+.modalPropertyRow .modalField :is(input, select) {
+    width: min(100%, 360px);
+    min-height: 42px;
+    padding: 9px 10px;
+    background: var(--color-bg, #f2f5f8);
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 8px;
+}
+.modalPropertyRow .modalField :is(input, select):hover,
+.modalPropertyRow .modalField :is(input, select):focus {
+    background: var(--color-bg, #f2f5f8);
+    border-color: var(--color-primary, #24557a);
+}
+.modalPropertyRow > input[type='checkbox'] {
+    justify-self: start;
+    width: 18px;
+    height: 18px;
+    accent-color: var(--modalAccent);
+}
+.modalRatingPicker {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+.modalRatingPicker button {
+    display: grid;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    padding: 4px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--color-border, #dbe2ea);
+    cursor: pointer;
+    transition:
+        color 0.18s ease,
+        transform 0.18s ease,
+        background 0.18s ease;
+}
+.modalRatingPicker button:hover {
+    transform: translateY(-2px);
+    background: var(--color-bg, #f2f5f8);
+}
+.modalRatingPicker button:focus-visible {
+    outline: 2px solid var(--modalAccent);
+    outline-offset: 1px;
+}
+.modalRatingPicker svg {
+    width: 25px;
+    height: 25px;
+    fill: currentColor;
+}
+.modalRatingPicker .rating-1 {
+    color: #d86661;
+}
+.modalRatingPicker .rating-2 {
+    color: #e68a51;
+}
+.modalRatingPicker .rating-3 {
+    color: #d4a62f;
+}
+.modalRatingPicker .rating-4 {
+    color: #68a985;
+}
+.modalRatingPicker .rating-5 {
+    color: #4d90bd;
+}
+.modalRatingValue {
+    margin-left: 7px;
+    color: var(--color-muted, #566476);
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+.modalProgressRow > div {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.modalProgressRow progress {
+    width: min(100%, 320px);
+    height: 10px;
+    accent-color: var(--modalAccent);
+}
+.modalProgressRow progress::-webkit-progress-bar {
+    border-radius: 99px;
+    background: var(--color-bg, #f2f5f8);
+}
+.modalProgressRow progress::-webkit-progress-value {
+    border-radius: 99px;
+    background: var(--modalAccent);
+}
+.modalProgressRow progress::-moz-progress-bar {
+    border-radius: 99px;
+    background: var(--modalAccent);
+}
+.modalGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+.modalField {
+    min-width: 0;
+    display: grid;
+    gap: 5px;
+    align-content: start;
+}
+.modalField label {
+    font-size: 0.8rem;
+    font-weight: 700;
+}
 .modalField :is(input, textarea, select) {
-  width: 100%;
-  min-width: 0;
-  min-height: 42px;
-  border: 1px solid var(--color-border, #dbe2ea);
-  border-radius: 8px;
-  background: var(--color-bg, #f2f5f8);
-  color: inherit;
-  padding: 9px 10px;
-  font: inherit;
-  font-size: 1rem;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 8px;
+    background: var(--color-bg, #f2f5f8);
+    color: inherit;
+    padding: 9px 10px;
+    font: inherit;
+    font-size: 1rem;
 }
-.modalField :is(input, textarea)::placeholder { color: var(--color-muted, #566476); opacity: 1; }
-.modalField input[type='color'] { width: 56px; padding: 4px; cursor: pointer; }
-.modalField textarea { resize: vertical; line-height: 1.45; }
-.modalField [aria-invalid='true'] { border-color: var(--modalDangerText); }
-.modalFieldError, .modalError { color: var(--modalDangerText); font-size: .8rem; line-height: 1.5; }
-.modalError { margin: 0; padding: 10px 12px; border-radius: 8px; border: 1px solid currentColor; overflow-wrap: anywhere; }
-.modalAnnounce { margin: 0; position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.modalBookOverview, .modalAccountCard { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.modalBookInfo, .modalAccountCard > div { min-width: 0; overflow-wrap: anywhere; }
-.modalBookInfo strong { display: block; margin: 7px 0 3px; }
-.modalBookInfo p, .modalAccountCard p { margin: 0 0 2px; color: var(--color-muted, #566476); font-size: .84rem; }
-.modalBookStamp, .modalAccountIcon { display: grid; place-items: center; border-radius: 8px; flex-shrink: 0; }
-.modalBookStamp { width: 54px; height: 70px; color: white; box-shadow: inset 4px 0 #0002; }
-.modalBookStamp svg { filter: drop-shadow(0 0 2px #000b); }
-.modalAccountIcon { width: 48px; height: 48px; border: 1px solid var(--color-border, #dbe2ea); background: var(--color-bg, #f2f5f8); }
-.modalBadge { display: inline-flex; align-items: center; border-radius: 5px; padding: 3px 7px; border: 1px solid var(--color-border, #dbe2ea); font-weight: 700; font-size: .75rem; color: var(--color-text, #263746); background: var(--color-bg, #f2f5f8); }
-.modalJournal { display: grid; gap: 12px; padding-top: 17px; border-top: 1px solid var(--color-border, #dbe2ea); }
-.modalJournalHeader, .modalJournalMeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.modalJournalHeader { justify-content: space-between; }
-.modalJournalHeader h3 { margin: 3px 0 0; font-size: 1rem; }
-.modalJournalHeader h3 span { color: var(--color-muted, #566476); font-size: .8rem; font-weight: 550; }
-.modalJournalList { list-style: none; display: grid; gap: 10px; margin: 0; padding: 0; }
-.modalJournalItem { min-width: 0; display: grid; gap: 8px; padding: 11px 13px; border: 1px solid var(--color-border, #dbe2ea); border-radius: 9px; }
-.modalJournalMeta { color: var(--color-muted, #566476); font-size: .78rem; }
-.modalEditEntry { margin-inline-start: auto; }
-.modalQuote { padding-inline-start: 10px; border-inline-start: 2px solid var(--modalAccent); }
-.modalSegments { display: flex; gap: 4px; border: 1px solid var(--color-border, #dbe2ea); border-radius: 9px; padding: 4px; background: var(--color-bg, #f2f5f8); }
-.modalSegments button { flex: 1; min-height: 35px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--color-muted, #566476); font: inherit; font-size: .86rem; font-weight: 650; cursor: pointer; }
-.modalSegments button[aria-pressed='true'] { background: var(--color-surface, #fff); border-color: var(--color-border, #dbe2ea); color: var(--color-text, #263746); }
-:where([data-theme='dark'], .dark) .workspaceModal { --modalDangerText: #ffaaa3; --modalPrimaryText: var(--color-on-primary, #101929); }
+.modalField :is(input, textarea, select):hover,
+.modalField :is(input, textarea, select):focus {
+    background: var(--color-bg, #f2f5f8);
+    border-color: var(--color-primary, #24557a);
+}
+.modalField :is(input, textarea)::placeholder {
+    color: var(--color-muted, #566476);
+    opacity: 1;
+}
+.modalField input[type='color'] {
+    width: 56px;
+    padding: 4px;
+    cursor: pointer;
+}
+.modalField textarea {
+    resize: vertical;
+    line-height: 1.45;
+    min-height: 88px;
+}
+.modalField [aria-invalid='true'] {
+    border-color: var(--modalDangerText);
+}
+.modalFieldError,
+.modalError {
+    color: var(--modalDangerText);
+    font-size: 0.8rem;
+    line-height: 1.5;
+}
+.modalError {
+    margin: 0;
+    padding: 10px 12px;
+    border-radius: 8px;
+    border: 1px solid currentColor;
+    overflow-wrap: anywhere;
+}
+.modalAnnounce {
+    margin: 0;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.modalBookOverview,
+.modalAccountCard {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+}
+.modalBookInfo,
+.modalAccountCard > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.modalBookInfo strong {
+    display: block;
+    margin: 7px 0 3px;
+}
+.modalBookInfo p,
+.modalAccountCard p {
+    margin: 0 0 2px;
+    color: var(--color-muted, #566476);
+    font-size: 0.84rem;
+}
+.modalBookStamp,
+.modalAccountIcon {
+    display: grid;
+    place-items: center;
+    border-radius: 8px;
+    flex-shrink: 0;
+}
+.modalBookStamp {
+    width: 54px;
+    height: 70px;
+    color: white;
+    box-shadow: inset 4px 0 #0002;
+}
+.modalBookStamp svg {
+    filter: drop-shadow(0 0 2px #000b);
+}
+.modalBookProfile {
+    display: grid;
+    grid-template-columns: minmax(260px, 0.82fr) minmax(0, 1.18fr);
+    align-items: start;
+    gap: clamp(18px, 3vw, 36px);
+    padding: clamp(16px, 2.2vw, 26px);
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 11px;
+    background: var(--color-surface, #fff);
+}
+.modalBookHero {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 15px;
+    min-width: 0;
+}
+.modalBookProfile .modalBookStamp {
+    width: clamp(150px, 19vw, 230px);
+    height: clamp(220px, 27vw, 330px);
+    overflow: hidden;
+    border: 1px solid var(--color-border, #dbe2ea);
+    background: linear-gradient(145deg, var(--color-primary), var(--color-secondary));
+    color: #fff;
+}
+.modalBookStamp img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.modalBookInfo h3 {
+    margin: 8px 0 4px;
+    font-size: clamp(1.3rem, 2.4vw, 2rem);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.modalBookInfo strong {
+    margin: 0 0 4px;
+}
+.modalBookDetails {
+    min-width: 0;
+    padding-top: 5px;
+}
+.modalBookIdentity {
+    min-width: 0;
+    padding-bottom: 14px;
+    margin-bottom: 14px;
+    border-bottom: 1px solid var(--color-border, #dbe2ea);
+}
+.modalBookIdentity h3 {
+    margin: 8px 0 4px;
+    font-size: clamp(1.3rem, 2.4vw, 2rem);
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.modalBookIdentity > strong {
+    display: block;
+    margin: 0 0 4px;
+}
+.modalBookDetails > h3 {
+    margin: 0 0 12px;
+    font-size: 1.05rem;
+}
+.modalBookFacts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    margin: 0;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border, #dbe2ea);
+}
+.modalBookFacts > div {
+    min-width: 0;
+}
+.modalBookFacts dt {
+    color: var(--color-muted, #566476);
+    font-size: 0.72rem;
+}
+.modalBookFacts dd {
+    margin: 2px 0 0;
+    overflow-wrap: anywhere;
+    font-size: 0.84rem;
+}
+.modalBookFlags {
+    margin: 0;
+    color: var(--color-muted, #566476);
+    font-size: 0.8rem;
+}
+.modalSegmentCount {
+    display: inline-grid;
+    place-items: center;
+    min-width: 18px;
+    height: 18px;
+    margin-left: 4px;
+    padding: 0 4px;
+    border-radius: 99px;
+    background: var(--color-bg, #f2f5f8);
+    font-size: 1rem;
+}
+.modalPlaylist {
+    min-width: 0;
+}
+.modalPlaylistLink {
+    display: inline-flex;
+    margin-top: 8px;
+    color: var(--color-muted, #566476);
+    font-size: 0.8rem;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.modalVideoEmbed {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: 9px;
+    background: #101820;
+}
+.modalVideoEmbed iframe {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+}
+@media (max-width: 680px) {
+    .modalBookProfile {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .modalBookHero {
+        flex-direction: row;
+        align-items: center;
+    }
+    .modalBookProfile .modalBookStamp {
+        width: clamp(96px, 30vw, 150px);
+        height: clamp(140px, 42vw, 220px);
+        flex-shrink: 0;
+    }
+    .modalBookFacts {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+@media (max-width: 420px) {
+    .modalBookFacts {
+        grid-template-columns: 1fr;
+    }
+}
+.modalAccountIcon {
+    width: 48px;
+    height: 48px;
+    border: 1px solid var(--color-border, #dbe2ea);
+    background: var(--color-bg, #f2f5f8);
+}
+.modalBadge {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 5px;
+    padding: 3px 7px;
+    border: 1px solid var(--color-border, #dbe2ea);
+    font-weight: 700;
+    font-size: 0.75rem;
+    color: var(--color-text, #263746);
+    background: var(--color-bg, #f2f5f8);
+}
+.modalJournal {
+    display: grid;
+    gap: 12px;
+    padding-top: 17px;
+    border-top: 1px solid var(--color-border, #dbe2ea);
+}
+.modalJournalHeader,
+.modalJournalMeta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+.modalJournalHeader {
+    justify-content: space-between;
+}
+.modalJournalHeader h3 {
+    margin: 3px 0 0;
+    font-size: 1rem;
+}
+.modalJournalHeader h3 span {
+    color: var(--color-muted, #566476);
+    font-size: 0.8rem;
+    font-weight: 550;
+}
+.modalJournalList {
+    list-style: none;
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+}
+.modalJournalItem {
+    min-width: 0;
+    display: grid;
+    gap: 8px;
+    padding: 11px 13px;
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 9px;
+}
+.modalJournalMeta {
+    color: var(--color-muted, #566476);
+    font-size: 0.78rem;
+}
+.modalEditEntry {
+    margin-inline-start: auto;
+}
+.modalQuote {
+    padding-inline-start: 10px;
+    border-inline-start: 2px solid var(--modalAccent);
+}
+.modalSegments {
+    display: flex;
+    gap: 4px;
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 9px;
+    padding: 4px;
+    background: var(--color-bg, #f2f5f8);
+}
+.modalSegments button {
+    flex: 1;
+    min-height: 35px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--color-muted, #566476);
+    font: inherit;
+    font-size: 0.86rem;
+    font-weight: 650;
+    cursor: pointer;
+}
+.modalSegments button[aria-pressed='true'] {
+    background: var(--color-surface, #fff);
+    border-color: var(--color-border, #dbe2ea);
+    color: var(--color-text, #263746);
+}
+.modalSegments,
+.workspaceModalBookDetail .modalSegments {
+    min-width: 0;
+    flex-wrap: wrap;
+    overflow: visible;
+}
+.modalSegments button,
+.workspaceModalBookDetail .modalSegments button {
+    min-width: 0;
+    flex: 1 1 100px;
+}
+:where([data-theme='dark'], .dark) .workspaceModal {
+    --modalDangerText: #ffaaa3;
+    --modalPrimaryText: var(--color-on-primary, #101929);
+}
 @media (max-width: 480px) {
-  .workspaceModal, .workspaceModalCompact { width: calc(100% - 20px); max-height: calc(100dvh - 20px); }
-  .modalHeader, .modalBody { padding: 16px; }
-  .modalGrid { grid-template-columns: minmax(0, 1fr); }
+    .workspaceModal,
+    .workspaceModalCompact {
+        width: calc(100% - 20px);
+        max-height: calc(100dvh - 20px);
+    }
+    .modalHeader,
+    .modalBody {
+        padding: 16px;
+    }
+    .modalGrid {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
-@media (prefers-reduced-motion: reduce) { .workspaceModal[open] { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+    .workspaceModal[open] {
+        animation: none;
+    }
+}
+
+/* Keep modal copy readable with the 10px rem base. */
+.workspaceModal .modalHeader h2 { font-size:clamp(1.7rem,4vw,2.2rem); }
+.workspaceModal .modalEyebrow { font-size:1rem; }
+.workspaceModal .modalButton { font-size:1.3rem; }
+.workspaceModal :is(.modalHint,.modalEmpty,.modalProse) { font-size:1.4rem; }
+.workspaceModal .modalEditorHeading { font-size:1.3rem; }
+.workspaceModal .modalPropertyRow>span:first-child { font-size:1.3rem; }
+.workspaceModal .modalRatingValue { font-size:1.2rem; }
+.workspaceModal .modalField label { font-size:1.2rem; }
+.workspaceModal .modalField :is(input,textarea,select) { font-size:1.4rem; }
+.workspaceModal .modalFieldError,.workspaceModal .modalError { font-size:1.2rem; }
+.workspaceModal .modalBookInfo p,.workspaceModal .modalAccountCard p { font-size:1.2rem; }
+.workspaceModal .modalBookDetails>h3 { font-size:1.8rem; }
+.workspaceModal .modalBookFacts dt { font-size:1.1rem; }
+.workspaceModal .modalBookFacts dd { font-size:1.4rem; }
+.workspaceModal .modalBookFlags { font-size:1.2rem; }
+.workspaceModal .modalSegmentCount { font-size:1.1rem; }
+.workspaceModal .modalPlaylistLink { font-size:1.2rem; }
+.workspaceModal .modalBadge { font-size:1.1rem; }
+.workspaceModal .modalJournalHeader h3 { font-size:1.8rem; }
+.workspaceModal .modalJournalHeader h3 span { font-size:1.2rem; }
+.workspaceModal .modalJournalMeta { font-size:1.2rem; }
+.workspaceModal .modalJournalItem h4 { font-size:1.8rem; }
+.workspaceModal .modalSegments button { font-size:1.3rem; }
+.modalBookDescriptionItem { gap:6px; padding:7px 9px; }

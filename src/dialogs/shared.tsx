@@ -33,12 +33,12 @@ export function TextField({label, name, issues, focus, ...input}: InputHTMLAttri
     <input {...input} {...props} data-modal-focus={focus || undefined}/>
   }</Field>
 }
-export function FormActions({busy, cancel, submit, remove}: {
-  busy: boolean; cancel: () => void; submit: string; remove?: {label: string; run: () => void}
+export function FormActions({busy, cancel, cancelLabel = '취소', submit, remove}: {
+  busy: boolean; cancel: () => void; cancelLabel?: string; submit: string; remove?: {label: string; run: () => void}
 }) {
   return <div className="modalActions">
     {remove && <button className="modalButton modalRemove" type="button" onClick={remove.run} data-modal-delete>{remove.label}</button>}
-    <button className="modalButton" type="button" onClick={cancel}>취소</button>
+    <button className="modalButton" type="button" onClick={cancel}>{cancelLabel}</button>
     <button className="modalButton modalPrimary" type="submit">{busy ? '저장 중…' : submit}</button>
   </div>
 }
@@ -52,12 +52,12 @@ export function controlIssues(form: HTMLFormElement): Issues {
     if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement)) continue
     const v = field.validity
     if (!field.name || v.valid) continue
-    issues[field.name] = v.badInput || v.stepMismatch ? '올바른 형식으로 입력해 주세요.'
-      : v.valueMissing ? '필수 항목이에요.'
-      : v.rangeUnderflow || v.rangeOverflow ? '입력 가능한 범위를 확인해 주세요.'
-      : v.typeMismatch ? '올바른 형식으로 입력해 주세요.'
-      : v.tooShort || v.tooLong ? '입력 길이를 확인해 주세요.'
-      : '입력값을 다시 확인해 주세요.'
+    issues[field.name] = v.badInput || v.stepMismatch ? 'Enter a valid value.'
+      : v.valueMissing ? 'This field is required.'
+      : v.rangeUnderflow || v.rangeOverflow ? 'Value is outside the allowed range.'
+      : v.typeMismatch ? 'Enter a valid value.'
+      : v.tooShort || v.tooLong ? 'Check the value length.'
+      : 'Check this value and try again.'
   }
   return issues
 }

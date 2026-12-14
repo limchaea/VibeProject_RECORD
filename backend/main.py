@@ -1,9 +1,13 @@
 from contextlib import asynccontextmanager
+from pathlib import Path
 from urllib.parse import urlsplit
 
+from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+
+load_dotenv(Path(__file__).resolve().parent.parent / '.env')
 
 if __package__:
     from .accounts import DB, create_guest, lookup_user, router as accounts_router
