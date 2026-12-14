@@ -1,0 +1,264 @@
+.bookCoverCalendarPage .pageIntro {
+    margin-bottom: 24px;
+}
+.calendarBookCount {
+    color: var(--color-secondary);
+    font-size: 1.3rem;
+    font-weight: 600;
+}
+.bookCoverCalendar {
+    padding: clamp(14px, 2.2vw, 26px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--color-surface);
+}
+.bookCoverCalendarHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+}
+.bookCoverCalendarHead h2 {
+    margin: 4px 0 0;
+    color: var(--color-text);
+    font-size: clamp(2.2rem, 3vw, 3.4rem);
+    font-weight: 620;
+    letter-spacing: -0.045em;
+}
+.bookCoverCalendar .readingMonthTable {
+    border-spacing: 5px;
+}
+.bookCoverCalendar .readingMonthTable th {
+    height: 34px;
+    font-size: 1.2rem;
+}
+.bookRecapDay {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 6px;
+    min-height: clamp(92px, 11vw, 148px);
+    height: 100%;
+    padding: 7px 3px 4px;
+    border: 1px solid transparent;
+    border-radius: 5px;
+    background: var(--light-surface);
+    overflow: hidden;
+}
+.bookRecapDay[data-has-books='true'] {
+    background: color-mix(in srgb, var(--color-surface) 75%, var(--readingWash));
+}
+.bookRecapDay[data-today='true'] {
+    border-color: var(--color-primary);
+}
+.bookRecapDate {
+    align-self: flex-start;
+    margin-left: 4px;
+    font-size: 1.1rem;
+    font-weight: 650;
+    color: var(--color-secondary);
+}
+.bookRecapCovers {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    min-width: 0;
+}
+.bookRecapCover {
+    position: relative;
+    display: block;
+    flex: 0 1 40px;
+    width: min(40px, 31%);
+    min-width: 0;
+    aspect-ratio: 0.67;
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid #12263727;
+    border-radius: 2px;
+    background: linear-gradient(145deg, #315c74, #b8a185);
+    box-shadow: 1px 2px 4px #101a2726;
+    transform: translateY(calc(var(--cover-order, 0) * 2px));
+    cursor: pointer;
+}
+.bookRecapCover img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.bookRecapFallback {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    width: 100%;
+    height: 100%;
+    padding: 3px;
+    color: #fff;
+    text-align: center;
+    background: linear-gradient(150deg, #17485a, #78938b);
+}
+.bookRecapFallback strong {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    font-size: clamp(0.6rem, 1vw, 0.9rem);
+    line-height: 1.2;
+}
+.bookRecapFallback small {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: 0.6rem;
+    line-height: 1.1;
+    opacity: 0.85;
+}
+.bookRecapMore {
+    align-self: center;
+    color: var(--color-muted);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+.bookCoverCalendarFoot {
+    margin: 12px 0 0;
+    color: var(--color-muted);
+    font-size: 1.1rem;
+}
+.bookSearchPanel {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+}
+.bookSearchPanel > div:first-child strong {
+    display: block;
+    margin-top: 3px;
+}
+.bookSearchPanel > div:first-child p:last-child {
+    margin-top: 3px;
+    color: var(--color-muted);
+    font-size: 1.2rem;
+}
+.bookSearchForm {
+    display: flex;
+    gap: 8px;
+}
+.bookSearchForm input {
+    flex: 1;
+    min-width: 0;
+    min-height: 42px;
+    padding: 9px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+}
+.bookSearchForm input:hover,
+.bookSearchForm input:focus {
+    background: var(--color-bg);
+    border-color: var(--color-primary);
+}
+.bookSearchForm .modalButton {
+    flex-shrink: 0;
+}
+.bookSearchMessage {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 1.2rem;
+}
+.bookSearchResults {
+    display: grid;
+    gap: 7px;
+    max-height: 260px;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.bookSearchResults li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+.bookSearchPick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    text-align: start;
+    cursor: pointer;
+}
+.bookSearchPick img {
+    width: 36px;
+    height: 52px;
+    flex-shrink: 0;
+    object-fit: cover;
+    border-radius: 2px;
+    background: var(--color-bg);
+}
+.bookSearchPick > span {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+.bookSearchPick strong,
+.bookSearchPick small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.bookSearchPick small {
+    color: var(--color-muted);
+    font-size: 1.1rem;
+}
+.bookSearchSource {
+    flex-shrink: 0;
+    font-size: 1.1rem;
+    color: var(--color-primary);
+}
+@media (max-width: 600px) {
+    .bookCoverCalendar .readingMonthTable {
+        border-spacing: 2px;
+    }
+    .bookRecapDay {
+        min-height: 76px;
+        padding: 5px 1px 3px;
+        gap: 4px;
+    }
+    .bookRecapDate {
+        font-size: 1rem;
+        margin-left: 2px;
+    }
+    .bookRecapCovers {
+        gap: 1px;
+    }
+    .bookRecapCover {
+        width: 34%;
+    }
+    .bookSearchResults li {
+        align-items: flex-start;
+    }
+    .bookSearchSource {
+        font-size: 1rem;
+    }
+}

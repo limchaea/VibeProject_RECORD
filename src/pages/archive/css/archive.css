@@ -1,0 +1,40 @@
+.archiveTabs {
+    display: flex;
+    border-bottom: 1px solid var(--color-border);
+    gap: 18px;
+}
+.archiveTabs button {
+    padding: 8px 2px 10px;
+    border-bottom: 2px solid transparent;
+    color: var(--color-muted);
+    font-size: 1.3rem;
+}
+.archiveTabs button[aria-pressed='true'] {
+    border-color: var(--color-primary);
+    color: var(--color-primary);
+    font-weight: 600;
+}
+.dateGroup {
+    padding: 24px 0 8px;
+}
+.dateGroup h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 1.3rem;
+    font-weight: 550;
+    letter-spacing: 0.05em;
+    margin-bottom: 12px;
+}
+.dateGroup h2 span {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-primary);
+}
+.archiveGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 12px;
+}
+
