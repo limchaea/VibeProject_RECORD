@@ -1,0 +1,44 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owns(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    match /users/{userId} {
+      allow create, read, update: if owns(userId);
+      // Account deletion must be handled by a trusted server after confirmation.
+      allow delete: if false;
+
+      match /books/{bookId} {
+        allow read, create, update, delete: if owns(userId);
+
+        match /comments/{commentId} {
+          allow read, create, update, delete: if owns(userId);
+        }
+
+        match /sentences/{sentenceId} {
+          allow read, create, update, delete: if owns(userId);
+        }
+
+        match /thoughts/{thoughtId} {
+          allow read, create, update, delete: if owns(userId);
+        }
+      }
+
+      match /words/{wordId} {
+        allow read, create, update, delete: if owns(userId);
+      }
+
+      match /readingTracker/{recordId} {
+        allow read, create, update, delete: if owns(userId);
+      }
+    }
+
+    // Deny every path not explicitly covered above.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
