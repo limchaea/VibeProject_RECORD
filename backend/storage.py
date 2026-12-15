@@ -55,6 +55,10 @@ CREATE TABLE IF NOT EXISTS books (
     url TEXT NOT NULL DEFAULT '',
     playlist_url TEXT NOT NULL DEFAULT '',
     cover_url TEXT NOT NULL DEFAULT '',
+    side_cover_url TEXT NOT NULL DEFAULT '',
+    cover_width_mm INTEGER,
+    cover_height_mm INTEGER,
+    thickness_mm INTEGER,
     UNIQUE (owner_id, id)
 );
 CREATE TABLE IF NOT EXISTS entries (
@@ -172,6 +176,8 @@ def init_db() -> None:
             'end_date': "TEXT NOT NULL DEFAULT ''", 'rating': 'INTEGER', 'finished': 'INTEGER NOT NULL DEFAULT 0',
             'collect': 'INTEGER NOT NULL DEFAULT 0', 'favorite': 'INTEGER NOT NULL DEFAULT 0',
             'url': "TEXT NOT NULL DEFAULT ''", 'playlist_url': "TEXT NOT NULL DEFAULT ''", 'cover_url': "TEXT NOT NULL DEFAULT ''",
+            'side_cover_url': "TEXT NOT NULL DEFAULT ''",
+            'cover_width_mm': 'INTEGER', 'cover_height_mm': 'INTEGER', 'thickness_mm': 'INTEGER',
         }
         for column, definition in additions.items():
             if column not in book_columns:

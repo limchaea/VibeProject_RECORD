@@ -30,6 +30,10 @@ export interface Book {
     url: string;
     playlistUrl: string;
     coverUrl: string;
+    sideCoverUrl: string;
+    coverWidthMm?: number | null;
+    coverHeightMm?: number | null;
+    thicknessMm?: number | null;
 }
 export interface Entry {
     id: number;

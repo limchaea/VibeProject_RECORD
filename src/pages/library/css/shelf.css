@@ -10,6 +10,9 @@
     touch-action: pan-x pan-y;
     scrollbar-width: none;
 }
+.bookShelfCompact {
+    height: var(--library-shelf-height, 180px);
+}
 .bookShelfWrapper:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 3px;
@@ -22,6 +25,17 @@
     padding: 22px clamp(28px, 3.4vw, 58px) 0;
     background: linear-gradient(0deg, #1a374b10, transparent 22%);
 }
+.bookShelfCompact .shelfStage {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    width: 100%;
+    min-width: 100%;
+    height: var(--library-shelf-height, 180px);
+    padding: 0;
+    background: transparent;
+}
 .bookRow {
     display: flex;
     flex-wrap: nowrap;
@@ -33,16 +47,12 @@
     min-width: 100%;
     position: relative;
 }
-.bookRow::before {
-    content: '';
-    position: absolute;
-    left: 8%;
-    right: 8%;
-    height: 9px;
-    bottom: 0;
-    background: #1f3c4b;
-    opacity: 0.22;
-    filter: blur(5px);
+.bookShelfCompact .bookRow {
+    box-sizing: border-box;
+    flex: 1 1 auto;
+    height: calc(var(--library-shelf-height, 180px) - 10px);
+    min-height: 0;
+    padding: 0 clamp(28px, 3.4vw, 58px);
 }
 .bookSpine {
     display: flex;
@@ -50,9 +60,13 @@
     flex-direction: column;
     align-items: center;
     position: relative;
+    z-index: 0;
     isolation: isolate;
     scroll-snap-align: start;
     width: var(--book-width);
+    min-width: var(--book-width);
+    max-width: var(--book-width);
+    flex-basis: var(--book-width);
     height: var(--book-height);
     padding: 0;
     border: 1px solid #28303c30;
@@ -103,6 +117,47 @@
         transparent 97%,
         #ffffff0f 100%
     );
+}
+.bookSpine[data-api-spine='true'] {
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    background-image: none;
+    box-shadow: none;
+    height: auto;
+    overflow: visible;
+}
+.bookShelfCompact .bookSpine {
+    width: calc(var(--book-width) * var(--library-book-scale, 0.64));
+    min-width: calc(var(--book-width) * var(--library-book-scale, 0.64));
+    max-width: calc(var(--book-width) * var(--library-book-scale, 0.64));
+    flex-basis: calc(var(--book-width) * var(--library-book-scale, 0.64));
+    height: calc(var(--book-height) * var(--library-book-scale, 0.64));
+}
+.bookShelfCompact .bookSpine[data-api-spine='true'] {
+    width: calc(var(--book-width) * var(--library-book-scale, 0.64));
+    min-width: calc(var(--book-width) * var(--library-book-scale, 0.64));
+    max-width: calc(var(--book-width) * var(--library-book-scale, 0.64));
+    flex-basis: calc(var(--book-width) * var(--library-book-scale, 0.64));
+    height: auto;
+}
+.bookSpine[data-api-spine='true']::before,
+.bookSpine[data-api-spine='true']::after {
+    content: none;
+}
+.bookSpineApiImage {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: 100%;
+    height: auto;
+    max-width: 100%;
+    object-fit: contain;
+    object-position: center;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    flex: 0 0 auto;
 }
 .spineSeries {
     display: block;
@@ -264,13 +319,22 @@
     z-index: 2;
     box-shadow: 1px 4px 8px #14232d33;
 }
+.bookSpine[data-api-spine='true']:hover,
+.bookSpine[data-api-spine='true']:focus-visible {
+    box-shadow: none;
+}
 .bookSpine:focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 1px;
 }
 .shelfLedge {
-    width: 100%;
+    /* Extend the shelf evenly without changing the book row's starting edge. */
+    position: relative;
+    isolation: isolate;
+    width: calc(100% + 36px);
+    margin-left: -18px;
     height: 10px;
+    border-radius: 999px;
     border-top: 1px solid #c0ccd4;
     border-bottom: 1px solid #aab9c2;
     background: linear-gradient(#d6dfe5, #dfe6ea 35%, #b2c2cc 90%, #a5b8c3);
@@ -283,6 +347,10 @@
     .bookSpine {
         height: calc(var(--book-height) * 1.16);
     }
+    .bookSpine[data-api-spine='true'] {
+        width: var(--book-width);
+        height: auto;
+    }
     .spineTitle {
         font-size: calc(var(--title-size) * 1.16);
     }
@@ -293,6 +361,10 @@
 @media (max-width: 1100px) {
     .bookSpine {
         width: calc(var(--book-width) * 0.95);
+    }
+    .bookSpine[data-api-spine='true'] {
+        width: var(--book-width);
+        height: auto;
     }
     .shelfStage {
         padding-left: 25px;
@@ -306,6 +378,10 @@
     .bookSpine {
         height: calc(var(--book-height) * 0.94);
         width: calc(var(--book-width) * 0.9);
+    }
+    .bookSpine[data-api-spine='true'] {
+        width: var(--book-width);
+        height: auto;
     }
     .bookRow {
         min-height: 230px;

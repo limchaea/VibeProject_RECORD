@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import type { FormEvent } from 'react';
 import Icon from '../components/Icon';
 import ReadingCalendar from '../pages/calendar/components/ReadingCalendar';
-import { kindLabels, statusLabels } from '../types';
+import { kindLabels } from '../types';
 import type {
     Book,
     Dialog,
@@ -17,6 +17,7 @@ import type {
 import { controlIssues, Field, formValues, FormActions, TextField } from './shared';
 import type { ActionProps, Deletion } from './shared';
 import { api } from '../lib/api';
+import { highResolutionBookImage } from '../lib/bookImages';
 
 type ApiBookResult = {
     source: string;
@@ -31,6 +32,10 @@ type ApiBookResult = {
     series: string;
     description: string;
     coverUrl: string;
+    sideCoverUrl: string;
+    coverWidthMm: number | null;
+    coverHeightMm: number | null;
+    thicknessMm: number | null;
     url: string;
 };
 
@@ -81,7 +86,7 @@ function BookSearchPanel({
             <div>
                 <p className='modalEyebrow'>BOOK LOOKUP</p>
                 <strong>도서 정보 검색</strong>
-                <p>국립중앙도서관을 먼저 검색하고, 결과가 없으면 YES24를 확인해요.</p>
+                <p>YES24를 먼저 검색하고, 결과가 없으면 국립중앙도서관을 확인해요.</p>
             </div>
             <div className='bookSearchForm'>
                 <input
@@ -121,12 +126,14 @@ function BookSearchPanel({
                                 disabled={busy}
                                 onClick={() => onSelect(item)}>
                                 {item.coverUrl && (
-                                    <img
-                                        src={item.coverUrl}
-                                        alt=''
-                                        loading='lazy'
-                                        referrerPolicy='no-referrer'
-                                    />
+                                    <span className='bookSearchCoverFrame' aria-hidden='true'>
+                                        <img
+                                            src={highResolutionBookImage(item.coverUrl)}
+                                            alt=''
+                                            loading='lazy'
+                                            referrerPolicy='no-referrer'
+                                        />
+                                    </span>
                                 )}
                                 <span>
                                     <strong>{item.title}</strong>
@@ -210,6 +217,12 @@ export function BookDetail({
     const legacySentences = journalEntries.filter((item) => item.kind === 'quote');
     const legacyThoughts = journalEntries.filter((item) => item.kind === 'thought');
     const latestPage = sessions.find((item) => item.page !== null)?.page ?? book.currentPage;
+    const publicationYear = Number(book.publicationDate.slice(0, 4)) || null;
+    const legacyPublicationYear =
+        book.year === publicationYear && !book.startDate && !book.endDate;
+    const readingYear = legacyPublicationYear ? null : book.year;
+    const statusLabel =
+        ({ reading: 'Reading', finished: 'Finished', planned: 'Want to Read' } as const)[book.status];
     const counts: Record<View, number> = {
         all:
             sessions.length +
@@ -228,28 +241,34 @@ export function BookDetail({
     };
     const show = (view: View) => journalView === 'all' || journalView === view;
     const profile: [string, string | number][] = [
-        ['카테고리', book.category],
-        ['출판사', book.publisher],
-        ['번역가', book.translator],
-        ['출판일', book.publicationDate],
-        ['장르', book.genre],
-        ['시리즈', book.series],
-        ['언어', book.language],
-        ['형식', book.format],
-        ['출간 연도', book.year ?? ''],
-        ['전체 쪽수', book.totalPages ? `${book.totalPages.toLocaleString('ko-KR')}쪽` : '미등록'],
+        ['Category', book.category],
+        ['Publisher', book.publisher],
+        ['Translator', book.translator],
+        ['Publication Date', book.publicationDate],
+        ['Genre', book.genre],
+        ['Series', book.series],
+        ['Language', book.language],
+        ['Total Pages', book.totalPages ? `${book.totalPages.toLocaleString('en-US')} pages` : 'Not set'],
+        ['ISBN', book.isbn ?? ''],
+        ['Book Info', book.bookInfo],
+        ['Book Link', book.url],
+    ].filter(([, value]) => value !== '');
+    const bookLog: [string, string | number][] = [
+        ['Status', statusLabel],
+        ['Format', book.format],
+        ['Reading Year', readingYear ?? ''],
         [
-            '현재 쪽수',
+            'Current Page',
             latestPage != null
-                ? `${latestPage}쪽${book.totalPages > 0 ? ` / ${book.totalPages}쪽` : ''}`
+                ? `${latestPage} pages${book.totalPages > 0 ? ` / ${book.totalPages} pages` : ''}`
                 : '',
         ],
-        ['읽기 시작', book.startDate],
-        ['완독일', book.endDate],
-        ['ISBN', book.isbn ?? ''],
-        ['평점', book.rating != null ? `${book.rating}/5` : ''],
-        ['책 정보', book.bookInfo],
-        ['도서 링크', book.url],
+        ['Start Date', book.startDate],
+        ['End Date', book.endDate],
+        ['Rating', book.rating != null ? `${book.rating}/5` : ''],
+        ['Finished', book.finished ? 'Yes' : ''],
+        ['Collected', book.collect ? 'Yes' : ''],
+        ['Favorite', book.favorite ? 'Yes' : ''],
     ].filter(([, value]) => value !== '');
     const addRecord = () => {
         if (
@@ -263,12 +282,14 @@ export function BookDetail({
     };
     return (
         <>
-            <section className='modalBookProfile' aria-label='책 정보'>
+            <section className='modalBookProfile' aria-label='Book information'>
                 <div className='modalBookHero'>
-                    <div className='modalBookStamp' aria-hidden='true'>
+                    <div
+                        className='modalBookStamp modalBookCoverFrame'
+                        aria-hidden='true'>
                         {book.coverUrl.startsWith('https://') ? (
                             <img
-                                src={book.coverUrl}
+                                src={highResolutionBookImage(book.coverUrl)}
                                 alt=''
                                 loading='lazy'
                                 referrerPolicy='no-referrer'
@@ -280,20 +301,8 @@ export function BookDetail({
                 </div>
                 <div className='modalBookDetails'>
                     <div className='modalBookIdentity'>
-                        <span className='modalBadge'>
-                            {book.finished || book.status === 'finished'
-                                ? '완독'
-                                : statusLabels[book.status]}
-                        </span>
                         <h3>{book.title}</h3>
                         <strong>{book.author}</strong>
-                        {(book.collect || book.favorite) && (
-                            <p className='modalBookFlags'>
-                                {[book.collect && '소장', book.favorite && '즐겨찾기']
-                                    .filter(Boolean)
-                                    .join(' · ')}
-                            </p>
-                        )}
                     </div>
                     {/* <h3>책 상세 정보</h3> */}
                     {profile.length > 0 && (
@@ -302,9 +311,9 @@ export function BookDetail({
                                 <div key={label}>
                                     <dt>{label}</dt>
                                     <dd>
-                                        {label === '도서 링크' && typeof value === 'string' ? (
+                                        {label === 'Book Link' && typeof value === 'string' ? (
                                             <a href={value} target='_blank' rel='noreferrer'>
-                                                링크 열기 ↗
+                                                Open link ↗
                                             </a>
                                         ) : (
                                             value
@@ -316,6 +325,19 @@ export function BookDetail({
                     )}
                 </div>
             </section>
+            {bookLog.length > 0 && (
+                <section className='modalBookLog' aria-label='Book Log'>
+                    <h4>Book Log</h4>
+                    <dl className='modalBookFacts'>
+                        {bookLog.map(([label, value]) => (
+                            <div key={label}>
+                                <dt>{label}</dt>
+                                <dd>{value}</dd>
+                            </div>
+                        ))}
+                    </dl>
+                </section>
+            )}
             <section className='modalJournalItem modalBookDescriptionItem'>
                 <h4>Introduction</h4>
                 {book.description ? (
@@ -897,6 +919,8 @@ export function BookEditor({
 }) {
     const formRef = useRef<HTMLFormElement>(null);
     const [searchedCover, setSearchedCover] = useState<string | undefined>();
+    const [searchedSideCover, setSearchedSideCover] = useState<string | undefined>();
+    const [searchedDimensions, setSearchedDimensions] = useState<Pick<ApiBookResult, 'coverWidthMm' | 'coverHeightMm' | 'thicknessMm'> | null>(null);
     const [rating, setRating] = useState(book?.rating ?? 0);
     const [editorTab, setEditorTab] = useState<'info' | 'log'>('info');
     const [progress, setProgress] = useState(() =>
@@ -910,7 +934,18 @@ export function BookEditor({
         const current = Number(new FormData(form ?? undefined).get('currentPage')) || 0;
         setProgress(total ? Math.min(100, Math.round((current / total) * 100)) : 0);
     }
-    function applySearchResult(result: ApiBookResult) {
+    async function applySearchResult(searchResult: ApiBookResult) {
+        let result = searchResult;
+        // The title search provides the ISBN, then the detail endpoint confirms
+        // the exact edition's physical dimensions before saving it.
+        if (/^\d{13}$/.test(searchResult.isbn)) {
+            try {
+                const response = await api(`books/isbn/${encodeURIComponent(searchResult.isbn)}`);
+                if (response.ok) result = { ...searchResult, ...(await response.json()) };
+            } catch {
+                // Keep the dimensions returned by the title search if detail lookup is unavailable.
+            }
+        }
         const values: Record<string, string> = {
             title: result.title,
             author: result.author,
@@ -925,7 +960,6 @@ export function BookEditor({
             series: result.series,
             description: result.description,
             url: result.url,
-            year: /^\d{4}/.test(result.publicationDate) ? result.publicationDate.slice(0, 4) : '',
         };
         for (const [name, value] of Object.entries(values)) {
             if (!value) continue;
@@ -939,6 +973,8 @@ export function BookEditor({
         }
         if (result.rating != null) setRating(Math.max(0, Math.min(5, Math.round(result.rating))));
         setSearchedCover(result.coverUrl || book?.coverUrl || '');
+        setSearchedSideCover(result.sideCoverUrl || book?.sideCoverUrl || '');
+        setSearchedDimensions({ coverWidthMm: result.coverWidthMm, coverHeightMm: result.coverHeightMm, thicknessMm: result.thicknessMm });
     }
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -998,6 +1034,10 @@ export function BookEditor({
             url: read('url').trim(),
             playlistUrl: read('playlistUrl').trim(),
             coverUrl: searchedCover ?? book?.coverUrl ?? '',
+            sideCoverUrl: searchedSideCover ?? book?.sideCoverUrl ?? '',
+            coverWidthMm: searchedDimensions?.coverWidthMm ?? book?.coverWidthMm ?? null,
+            coverHeightMm: searchedDimensions?.coverHeightMm ?? book?.coverHeightMm ?? null,
+            thicknessMm: searchedDimensions?.thicknessMm ?? book?.thicknessMm ?? null,
         };
         void mutate(book ? 'PUT' : 'POST', book ? `books/${book.id}` : 'books', body, (result) => {
             const id = book?.id ?? result.id;
@@ -1182,16 +1222,23 @@ export function BookEditor({
                             />
                         </div>
                         <div className='modalPropertyRow'>
-                            <span>Year</span>
+                            <span>Reading Year</span>
                             <TextField
-                                label='Year'
+                                label='Reading Year'
                                 name='year'
                                 issues={issues}
                                 type='number'
                                 min={0}
                                 max={9999}
                                 step={1}
-                                defaultValue={book?.year ?? undefined}
+                                defaultValue={
+                                    book &&
+                                    book.year === Number(book.publicationDate.slice(0, 4)) &&
+                                    !book.startDate &&
+                                    !book.endDate
+                                        ? undefined
+                                        : book?.year ?? undefined
+                                }
                             />
                         </div>
                         <div className='modalPropertyRow'>

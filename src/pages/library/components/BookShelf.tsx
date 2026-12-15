@@ -1,6 +1,8 @@
 import '../css/shelf.css';
+import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Book } from '../../../types';
+import { highResolutionBookImage } from '../../../lib/bookImages';
 const sizes = [
     [51, 238],
     [66, 226],
@@ -132,6 +134,97 @@ function PrinterMark({ variant }: { variant: number }) {
         </svg>
     );
 }
+function BookSpine({ book, onSelect }: { book: Book; onSelect: (book: Book) => void }) {
+    const [sideCoverFailed, setSideCoverFailed] = useState(false);
+    const [sideCoverRatio, setSideCoverRatio] = useState<number | null>(null);
+    const [sideCoverNaturalHeight, setSideCoverNaturalHeight] = useState<number | null>(null);
+    const design = book.design % 12;
+    const [fallbackWidth, fallbackHeight] = sizes[design];
+    const physicalHeight = book.coverHeightMm && book.coverHeightMm >= 100 ? book.coverHeightMm : null;
+    const physicalThickness = book.thicknessMm && book.thicknessMm >= 5 ? book.thicknessMm : null;
+    const physicalDisplayHeight = physicalHeight
+        ? Math.round(230 * physicalHeight / 210)
+        : fallbackHeight;
+    // Use the side-cover image's own height, scaled down to shelf pixels.
+    // The ISBN length is a ceiling, so the image sizing cannot enlarge a book.
+    const height = sideCoverNaturalHeight
+        ? Math.min(Math.round(sideCoverNaturalHeight * 0.4), physicalDisplayHeight)
+        : physicalDisplayHeight;
+    const width = sideCoverRatio
+        ? height * sideCoverRatio
+        : physicalThickness
+          ? physicalThickness * 2.2
+          : fallbackWidth * 0.75;
+    const titleSize =
+        book.title.length > 10
+            ? 1.32
+            : book.title.length > 7
+              ? 1.55
+              : book.title.length < 4
+                ? 2.5
+                : 1.9;
+    const customStyle = {
+        '--spine-color': jacketColors[design],
+        '--spine-ink': ink[design],
+        '--book-width': `${width}px`,
+        '--book-height': `${height}px`,
+        '--cover-ratio': book.coverWidthMm && book.coverHeightMm
+            ? `${book.coverWidthMm} / ${book.coverHeightMm}`
+            : '0.7',
+        '--title-size': `${titleSize}rem`,
+    } as CSSProperties;
+    const hasSideCover = Boolean(book.sideCoverUrl) && !sideCoverFailed;
+    return (
+        <button
+            className='bookSpine'
+            data-design={design}
+            data-api-spine={hasSideCover || undefined}
+            style={customStyle}
+            onClick={() => onSelect(book)}
+            title={`${book.title} · ${book.author}`}
+            aria-label={`${book.title} — ${book.author}`}>
+            {hasSideCover && (
+                <img
+                    className='bookSpineApiImage'
+                    src={highResolutionBookImage(book.sideCoverUrl)}
+                    alt=''
+                    loading='lazy'
+                    referrerPolicy='no-referrer'
+                    onLoad={(event) => {
+                        const { naturalWidth, naturalHeight } = event.currentTarget;
+                        if (naturalWidth > 0 && naturalHeight > 0) {
+                            setSideCoverRatio(naturalWidth / naturalHeight);
+                            setSideCoverNaturalHeight(naturalHeight);
+                        }
+                    }}
+                    onError={() => {
+                        setSideCoverRatio(null);
+                        setSideCoverNaturalHeight(null);
+                        setSideCoverFailed(true);
+                    }}
+                />
+            )}
+            {!hasSideCover && (
+                <>
+                    <span className='spineSeries' aria-hidden='true'>
+                        {series[design]}
+                    </span>
+                    <span className='spineTitle' data-columns={titleColumns(book.title).length}>
+                        {titleColumns(book.title).map((part, i) => (
+                            <span key={i}>{part}</span>
+                        ))}
+                    </span>
+                    <span className='spineAuthor'>{book.author}</span>
+                    <JacketPrint design={design} />
+                    <span className='spineImprint'>
+                        <PrinterMark variant={design} />
+                        <span>{book.publisher}</span>
+                    </span>
+                </>
+            )}
+        </button>
+    );
+}
 export default function BookShelf({
     books,
     onSelect,
@@ -141,58 +234,15 @@ export default function BookShelf({
 }) {
     return (
         <div
-            className='bookShelfWrapper'
+            className='bookShelfWrapper bookShelfCompact'
             role='region'
             aria-label='책장. 좌우로 스와이프해 책을 둘러보세요.'
             tabIndex={0}>
             <div className='shelfStage'>
                 <div className='bookRow'>
-                    {books.map((book) => {
-                        const design = book.design % 12;
-                        const [width, height] = sizes[design];
-                        const titleSize =
-                            book.title.length > 10
-                                ? 1.32
-                                : book.title.length > 7
-                                  ? 1.55
-                                  : book.title.length < 4
-                                    ? 2.5
-                                    : 1.9;
-                        const customStyle = {
-                            '--spine-color': jacketColors[design],
-                            '--spine-ink': ink[design],
-                            '--book-width': `${Math.round(width * 0.75)}px`,
-                            '--book-height': `${height}px`,
-                            '--title-size': `${titleSize}rem`,
-                        } as CSSProperties;
-                        return (
-                            <button
-                                className='bookSpine'
-                                data-design={design}
-                                style={customStyle}
-                                key={book.id}
-                                onClick={() => onSelect(book)}
-                                title={`${book.title} · ${book.author}`}
-                                aria-label={`${book.title} — ${book.author}`}>
-                                <span className='spineSeries' aria-hidden='true'>
-                                    {series[design]}
-                                </span>
-                                <span
-                                    className='spineTitle'
-                                    data-columns={titleColumns(book.title).length}>
-                                    {titleColumns(book.title).map((part, i) => (
-                                        <span key={i}>{part}</span>
-                                    ))}
-                                </span>
-                                <span className='spineAuthor'>{book.author}</span>
-                                <JacketPrint design={design} />
-                                <span className='spineImprint'>
-                                    <PrinterMark variant={design} />
-                                    <span>{book.publisher}</span>
-                                </span>
-                            </button>
-                        );
-                    })}
+                    {books.map((book) => (
+                        <BookSpine key={book.id} book={book} onSelect={onSelect} />
+                    ))}
                 </div>
                 <div className='shelfLedge' aria-hidden='true' />
             </div>

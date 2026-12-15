@@ -4,14 +4,28 @@ import Icon from '../../components/Icon';
 import {
     groupReadingDays,
     ReadingEntryRows,
-    readingDateLabel,
     ReadingMonthTable,
+    readingDateLabel,
     shiftReadingMonth,
     todayInSeoul,
 } from '../calendar/components/ReadingCalendar';
 import type { Dialog, Workspace } from '../../types';
 import ReadingMetrics from './components/ReadingMetrics';
 type Scale = 'month' | 'year';
+
+function heatmapDays(month: string) {
+    const [year, monthNumber] = month.split('-').map(Number);
+    const firstWeekday = new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay();
+    const dayCount = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+    const weeks = Math.ceil((firstWeekday + dayCount) / 7);
+
+    return Array.from({ length: weeks * 7 }, (_, index) => {
+        const day = Math.floor(index / 7) * 7 + (index % 7) - firstWeekday + 1;
+        return day > 0 && day <= dayCount
+            ? `${month}-${String(day).padStart(2, '0')}`
+            : null;
+    });
+}
 export default function Statistics({
     data,
     onDialog,
@@ -72,7 +86,7 @@ export default function Statistics({
             <header className='pageIntro'>
                 <div className='sectionKicker'>
                     <span />
-                    READING REVIEW
+                    06 / READING REVIEW
                 </div>
                 <div className='introLine'>
                     <h1>
@@ -183,27 +197,45 @@ export default function Statistics({
                     {months.map((value) => (
                         <div className='readingHeatMonth' key={value}>
                             {scale === 'year' && <h3>{Number(value.slice(-2))}월</h3>}
-                            <ReadingMonthTable
-                                month={value}
-                                caption={`${readingDateLabel(value)} 일별 독서 세션 수`}
-                                renderDay={(day) => {
-                                    const count = sessionCounts.get(day) ?? 0;
-                                    return (
-                                        <div
-                                            className='readingHeatDay'
-                                            data-intensity={Math.min(count, 4)}
-                                            title={`${readingDateLabel(day)} · 독서 세션 ${count}회`}>
-                                            <span className='srOnly'>
-                                                {Number(day.slice(-2))}일, 독서 세션 {count}회
-                                            </span>
-                                            <span aria-hidden='true'>{Number(day.slice(-2))}</span>
-                                            {count > 0 && (
-                                                <small aria-hidden='true'>{count}회</small>
-                                            )}
-                                        </div>
-                                    );
-                                }}
-                            />
+                            {scale === 'month' ? (
+                                <ReadingMonthTable
+                                    month={value}
+                                    caption={`${readingDateLabel(value)} 일별 독서 세션 수`}
+                                    renderDay={(day) => {
+                                        const count = sessionCounts.get(day) ?? 0;
+                                        return (
+                                            <div
+                                                className='readingHeatDay'
+                                                data-intensity={Math.min(count, 4)}
+                                                title={`${readingDateLabel(day)} · 독서 세션 ${count}회`}>
+                                                <span>{Number(day.slice(-2))}</span>
+                                                {count > 0 && <small>{count}회</small>}
+                                            </div>
+                                        );
+                                    }}
+                                />
+                            ) : (
+                                <div
+                                    className='readingHeatCellGrid'
+                                    role='group'
+                                    aria-label={`${readingDateLabel(value)} 일별 독서 세션 수`}>
+                                    {heatmapDays(value).map((day, index) => {
+                                        if (!day) {
+                                            return <span className='readingHeatCellBlank' key={`blank-${index}`} aria-hidden='true' />;
+                                        }
+                                        const count = sessionCounts.get(day) ?? 0;
+                                        return (
+                                            <span
+                                                className='readingHeatCell'
+                                                key={day}
+                                                data-intensity={Math.min(count, 4)}
+                                                title={`${readingDateLabel(day)} · 독서 세션 ${count}회`}
+                                                aria-label={`${readingDateLabel(day)} 독서 세션 ${count}회`}
+                                            />
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
                     ))}
                 </div>

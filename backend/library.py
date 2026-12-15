@@ -24,10 +24,35 @@ def clean_api_text(value) -> str:
     return html.unescape(re.sub(r'<[^>]+>', '', str(value))).strip()
 
 
+def yes24_image_url(value) -> str:
+    url = clean_api_text(value)
+    return re.sub(r'/(?:S|M|L|XL)$', '/XL', url, flags=re.IGNORECASE)
+
+
 def request_json(url: str, headers: dict | None = None) -> dict:
     request = Request(url, headers={'Accept': 'application/json', 'User-Agent': 'RE-CORD/1.0', **(headers or {})})
     with urlopen(request, timeout=8) as response:
         return json.loads(response.read().decode('utf-8-sig'))
+
+
+def yes24_item(item: dict) -> dict:
+    """Normalize one YES24 result; dimensions are the physical book dimensions in mm."""
+    isbn = clean_api_text(item.get('isbn13') or item.get('isbn10'))
+    intro = (item.get('contentDetail') or {}).get('bookIntroduction') or ''
+    series = item.get('series') or []
+    source_rating = item.get('starScore')
+    rating = min(5, max(0, round(float(source_rating) / 2))) if source_rating is not None else None
+    return {
+        'source': 'YES24', 'title': clean_api_text(item.get('title')),
+        'author': clean_api_text(item.get('author')), 'publisher': clean_api_text(item.get('publisher')),
+        'isbn': isbn, 'publicationDate': clean_api_text(item.get('publishDate')),
+        'totalPages': item.get('pages') or None, 'rating': rating,
+        'format': clean_api_text(item.get('itemFormat')), 'series': clean_api_text(series[0].get('seriesName')) if series else '',
+        'description': clean_api_text(intro), 'coverUrl': yes24_image_url(item.get('cover')),
+        'sideCoverUrl': clean_api_text(item.get('sideCover')),
+        'coverWidthMm': item.get('width'), 'coverHeightMm': item.get('length'), 'thicknessMm': item.get('height'),
+        'url': clean_api_text(item.get('link')),
+    }
 
 
 def yes24_books(query: str) -> list[dict]:
@@ -39,23 +64,23 @@ def yes24_books(query: str) -> list[dict]:
     response = request_json(url, {'X-Api-Key': key})
     if not response.get('success'): return []
     items = response.get('data', {}).get('items', [])
-    results = []
-    for item in items:
-        isbn = clean_api_text(item.get('isbn13') or item.get('isbn10'))
-        intro = (item.get('contentDetail') or {}).get('bookIntroduction') or ''
-        series = item.get('series') or []
-        source_rating = item.get('starScore')
-        rating = min(5, max(0, round(float(source_rating) / 2))) if source_rating is not None else None
-        results.append({
-            'source': 'YES24', 'title': clean_api_text(item.get('title')),
-            'author': clean_api_text(item.get('author')), 'publisher': clean_api_text(item.get('publisher')),
-            'isbn': isbn, 'publicationDate': clean_api_text(item.get('publishDate')),
-            'totalPages': item.get('pages') or None, 'rating': rating,
-            'format': clean_api_text(item.get('itemFormat')), 'series': clean_api_text(series[0].get('seriesName')) if series else '',
-            'description': clean_api_text(intro), 'coverUrl': clean_api_text(item.get('cover')),
-            'url': clean_api_text(item.get('link')),
-        })
-    return [item for item in results if item['title']]
+    return [book for book in (yes24_item(item) for item in items) if book['title']]
+
+
+def yes24_book_by_isbn(isbn: str) -> dict | None:
+    key = os.getenv('YES24_API_KEY', '').strip()
+    if not key or not re.fullmatch(r'\d{13}', isbn):
+        return None
+    url = 'https://apis.yes24.com/v1/goods/itemDetail?' + urlencode({
+        'searchType': 'ISBN13', 'query': isbn, 'detail': 'Y',
+    })
+    response = request_json(url, {'X-Api-Key': key})
+    if not response.get('success'):
+        return None
+    data = response.get('data', {})
+    item = data.get('item') or data.get('items', [{}])[0]
+    result = yes24_item(item) if item else None
+    return result if result and result['isbn'] == isbn else None
 
 
 def nested_nl_records(value) -> list[dict]:
@@ -99,6 +124,8 @@ def nl_books(query: str) -> list[dict]:
             'publicationDate':year[:10], 'isbn':re.sub(r'[^0-9Xx]','',isbn),
             'totalPages':None, 'rating':None, 'format':'', 'series':'', 'description':'',
             'coverUrl':clean_api_text(pick('cover','cover_url','coverUrl','image_url')),
+            'sideCoverUrl':clean_api_text(pick('sideCover','side_cover','sideCoverUrl','side_cover_url')),
+            'coverWidthMm':None, 'coverHeightMm':None, 'thicknessMm':None,
             'url':clean_api_text(pick('detail_link','detailLink','org_link','orgLink'))})
     return results
 
@@ -108,21 +135,37 @@ def search_books(q: str = Query(min_length=2, max_length=100)):
     query=q.strip()
     if len(query)<2: raise HTTPException(422,'책 제목을 두 글자 이상 입력해 주세요.')
     errors=[]
-    if os.getenv('NLK_OPENAPI_KEY','').strip():
-        try:
-            results=nl_books(query)
-            if results: return {'provider':'national-library','fallback':False,'results':results}
-        except (HTTPError,URLError,TimeoutError,ValueError,ElementTree.ParseError) as exc:
-            errors.append(f'국립중앙도서관 검색 오류: {exc}')
     if os.getenv('YES24_API_KEY','').strip():
         try:
             results=yes24_books(query)
-            if results: return {'provider':'yes24','fallback':True,'results':results}
+            if results: return {'provider':'yes24','fallback':False,'results':results}
         except (HTTPError,URLError,TimeoutError,ValueError) as exc:
             errors.append(f'YES24 검색 오류: {exc}')
+    if os.getenv('NLK_OPENAPI_KEY','').strip():
+        try:
+            results=nl_books(query)
+            if results: return {'provider':'national-library','fallback':True,'results':results}
+        except (HTTPError,URLError,TimeoutError,ValueError,ElementTree.ParseError) as exc:
+            errors.append(f'국립중앙도서관 검색 오류: {exc}')
     if not os.getenv('NLK_OPENAPI_KEY','').strip() and not os.getenv('YES24_API_KEY','').strip():
         return {'provider':None,'fallback':False,'results':[],'message':'검색 API 키를 .env에 입력하면 사용할 수 있어요.'}
     return {'provider':None,'fallback':False,'results':[],'message':'검색 결과를 불러오지 못했어요. '+(' · '.join(errors) if errors else '다른 제목으로 다시 검색해 주세요.')}
+
+
+@router.get('/books/isbn/{isbn}')
+def lookup_book_by_isbn(isbn: str):
+    normalized = re.sub(r'[\s-]', '', isbn).upper()
+    if not re.fullmatch(r'\d{13}', normalized):
+        raise HTTPException(422, '13자리 ISBN을 입력해 주세요.')
+    if not os.getenv('YES24_API_KEY', '').strip():
+        raise HTTPException(503, 'YES24 API 키를 설정해 주세요.')
+    try:
+        result = yes24_book_by_isbn(normalized)
+    except (HTTPError, URLError, TimeoutError, ValueError) as exc:
+        raise HTTPException(502, 'YES24 ISBN 상세 조회에 실패했습니다.') from exc
+    if not result:
+        raise HTTPException(404, '해당 ISBN의 YES24 도서 정보를 찾지 못했습니다.')
+    return result
 def book_json(row: sqlite3.Row) -> dict:
     result = {
         'id': row['id'], 'title': row['title'], 'author': row['author'], 'publisher': row['publisher'],
@@ -136,6 +179,9 @@ def book_json(row: sqlite3.Row) -> dict:
         'rating': row['rating'], 'finished': bool(row['finished']), 'collect': bool(row['collect']),
         'favorite': bool(row['favorite']), 'url': row['url'], 'playlistUrl': row['playlist_url'],
         'coverUrl': row['cover_url'],
+        'sideCoverUrl': row['side_cover_url'],
+        'coverWidthMm': row['cover_width_mm'], 'coverHeightMm': row['cover_height_mm'],
+        'thicknessMm': row['thickness_mm'],
     }
     if row['isbn'] is not None:
         result['isbn'] = row['isbn']
@@ -187,7 +233,8 @@ def book_values(data: BookInput) -> tuple:
             data.totalPages, data.description, data.color, data.design, data.isbn, data.translator,
             data.publicationDate, data.series, data.language, data.bookInfo, data.format, data.year,
             data.currentPage, data.startDate, data.endDate, data.rating, int(data.finished), int(data.collect),
-            int(data.favorite), data.url, data.playlistUrl, data.coverUrl)
+            int(data.favorite), data.url, data.playlistUrl, data.coverUrl, data.sideCoverUrl,
+            data.coverWidthMm, data.coverHeightMm, data.thicknessMm)
 def entry_values(data: EntryInput) -> tuple:
     return (data.bookId, data.kind, data.date, data.text, data.page, data.place,
             data.weather, data.music, data.mood)
@@ -199,10 +246,11 @@ def create_book(data: BookInput, conn: DB, user: User):
     owner = user['id']
     with conn:
         cursor = conn.execute('''INSERT INTO books
-            (owner, title, author, publisher, category, genre, status, total_pages, description, color, design, isbn,
+            (owner_id, title, author, publisher, category, genre, status, total_pages, description, color, design, isbn,
              translator, publication_date, series, language, book_info, format, year, current_page, start_date, end_date,
-             rating, finished, collect, favorite, url, playlist_url, cover_url)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+             rating, finished, collect, favorite, url, playlist_url, cover_url, side_cover_url,
+             cover_width_mm, cover_height_mm, thickness_mm)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
             (owner, *book_values(data)))
         return book_json(owned_book(conn, owner, cursor.lastrowid))
 @router.put('/books/{id}')
@@ -217,7 +265,8 @@ def update_book(id: RowId, data: BookInput, conn: DB, user: User):
         conn.execute('''UPDATE books SET title = ?, author = ?, publisher = ?, category = ?, genre = ?, status = ?,
             total_pages = ?, description = ?, color = ?, design = ?, isbn = ?, translator = ?, publication_date = ?,
             series = ?, language = ?, book_info = ?, format = ?, year = ?, current_page = ?, start_date = ?, end_date = ?,
-            rating = ?, finished = ?, collect = ?, favorite = ?, url = ?, playlist_url = ?, cover_url = ? WHERE owner_id = ? AND id = ?''',
+            rating = ?, finished = ?, collect = ?, favorite = ?, url = ?, playlist_url = ?, cover_url = ?, side_cover_url = ?,
+            cover_width_mm = ?, cover_height_mm = ?, thickness_mm = ? WHERE owner_id = ? AND id = ?''',
             (*book_values(data), owner, id))
         return book_json(owned_book(conn, owner, id))
 @router.delete('/books/{id}')

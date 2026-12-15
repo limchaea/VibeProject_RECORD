@@ -1,61 +1,3 @@
-.pageIntro {
-    margin-bottom: 30px;
-}
-.sectionKicker {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 0.9rem;
-    font-weight: 650;
-    letter-spacing: 0.17em;
-    line-height: 1.3;
-    color: var(--color-primary);
-}
-.sectionKicker > span {
-    width: 18px;
-    height: 2px;
-    background: var(--color-primary);
-}
-.introLine {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 18px;
-}
-.introLine h1 {
-    font-size: clamp(4.8rem, 4.7vw, 7.2rem);
-    font-weight: 560;
-    letter-spacing: -0.065em;
-    line-height: 1.07;
-    margin: 9px 0 8px;
-}
-.introLine h1 > span,
-.titleDot {
-    color: var(--color-primary);
-}
-.pageIntro p {
-    font-size: 1.3rem;
-    font-weight: 400;
-    color: var(--color-muted);
-    letter-spacing: -0.02em;
-}
-.primaryAction {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    font-size: 1.2rem;
-    font-weight: 550;
-    padding: 10px 16px;
-    min-height: 36px;
-    background: var(--accent-button);
-    color: var(--accent-button-text);
-    border-radius: var(--radius);
-    letter-spacing: -0.01em;
-}
-.primaryAction:hover {
-    filter: brightness(1.13);
-}
 .libraryTools {
     display: flex;
     align-items: center;
@@ -168,6 +110,59 @@
     border-radius: var(--radius);
     overflow: hidden;
 }
+.shelfPanelBare {
+    --library-shelf-height: 220px;
+    --library-book-scale: 0.78;
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+    width: 100%;
+    height: var(--library-shelf-height);
+}
+.shelfPanelBare .shelfStage {
+    background: transparent;
+}
+.shelfPanelBare .shelfLedge {
+    width: 100%;
+    margin-left: 0;
+}
+.libraryShelfEmptyMessage {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: var(--color-muted);
+    font-size: 1.1rem;
+    pointer-events: none;
+}
+.libraryEmptyShelfSlot {
+    --library-shelf-height: 220px;
+    --library-book-scale: 0.78;
+    position: relative;
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    box-sizing: border-box;
+    height: var(--library-shelf-height);
+    margin: 16px 0 clamp(36px, 4vw, 56px);
+}
+.libraryEmptyShelfSlot .shelfLedge {
+    box-sizing: border-box;
+    flex: 0 0 100%;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+}
+.shelfPanelBare .shelfHeader,
+.shelfPanelBare .shelfFooter {
+    display: none;
+}
+.shelfPanelBare .shelfStage {
+    background: transparent;
+}
 .shelfHeader,
 .shelfFooter {
     display: flex;
@@ -243,42 +238,12 @@
         transparent 8px 9px
     );
 }
-.shelfLegend {
-    display: flex;
-    align-items: center;
-    gap: 20px;
-    margin: 12px 1px 0;
-}
-.legendItem {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    padding: 2px 0;
-    color: var(--color-muted);
-    font-size: 1.1rem;
-}
-.legendItem b {
-    font-weight: 550;
-    color: var(--color-secondary);
-    margin-left: 1px;
-}
-.legendItem[aria-pressed='true'] {
-    text-decoration: underline;
-    text-underline-offset: 4px;
-}
-.legendItem i,
 .recordKind i {
     display: block;
     width: 6px;
     height: 6px;
     border-radius: 100%;
     background: var(--reading-dot);
-}
-.legendfinished i {
-    background: var(--finished-dot);
-}
-.legendplanned i {
-    background: var(--planned-dot);
 }
 .recentSection {
     margin-top: 34px;
@@ -292,7 +257,7 @@
     margin-bottom: 17px;
 }
 .sectionTitleRow h2 {
-    font-size: clamp(2.4rem, 2vw, 3.1rem);
+    font-size: var(--font-section-title);
     line-height: 1.15;
     font-weight: 570;
     letter-spacing: -0.045em;
@@ -468,9 +433,6 @@
     text-underline-offset: 3px;
 }
 @media (min-width: 1600px) {
-    .pageIntro {
-        margin-bottom: 38px;
-    }
     .shelfHeader {
         padding: 20px 24px 8px;
     }
@@ -497,9 +459,6 @@
     }
 }
 @media (max-width: 760px) {
-    .pageIntro {
-        margin-bottom: 24px;
-    }
     .libraryTools {
         align-items: flex-start;
     }
@@ -511,15 +470,6 @@
     }
 }
 @media (max-width: 640px) {
-    .introLine h1 {
-        font-size: 4.6rem;
-    }
-    .pageIntro p {
-        font-size: 1.2rem;
-    }
-    .sectionKicker {
-        font-size: 0.8rem;
-    }
     .recordGrid {
         grid-template-columns: 1fr;
     }
@@ -570,16 +520,6 @@
     }
     .catalogCode .miniBarcode {
         width: 25px;
-    }
-    .shelfLegend {
-        gap: 14px;
-    }
-    .shelfLegend .legendItem {
-        font-size: 1rem;
-    }
-    .primaryAction {
-        font-size: 1.1rem;
-        padding: 9px 11px;
     }
     .bookList {
         padding: 8px 10px;

@@ -4,7 +4,12 @@
     --modalDangerText: #b2342b;
     box-sizing: border-box;
     position: fixed;
-    inset: 0;
+    top: 50%;
+    left: 50%;
+    right: auto;
+    bottom: auto;
+    transform: translate(-50%, -50%);
+    margin: 0;
     z-index: 1000;
     width: min(calc(100% - 36px), 640px);
     max-width: none;
@@ -37,11 +42,11 @@
 @keyframes workspaceModalEnter {
     from {
         opacity: 0;
-        transform: translateY(6px);
+        translate: 0 6px;
     }
     to {
         opacity: 1;
-        transform: translateY(0);
+        translate: 0 0;
     }
 }
 .workspaceModal *,
@@ -445,7 +450,7 @@
 .modalBookProfile {
     display: grid;
     grid-template-columns: minmax(260px, 0.82fr) minmax(0, 1.18fr);
-    align-items: start;
+    align-items: stretch;
     gap: clamp(18px, 3vw, 36px);
     padding: clamp(16px, 2.2vw, 26px);
     border: 1px solid var(--color-border, #dbe2ea);
@@ -456,21 +461,38 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
+    justify-content: center;
+    align-self: stretch;
     gap: 15px;
     min-width: 0;
 }
-.modalBookProfile .modalBookStamp {
-    width: clamp(150px, 19vw, 230px);
-    height: clamp(220px, 27vw, 330px);
-    overflow: hidden;
-    border: 1px solid var(--color-border, #dbe2ea);
-    background: linear-gradient(145deg, var(--color-primary), var(--color-secondary));
+.modalBookProfile .modalBookCoverFrame {
+    display: grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: min(32rem, 100%);
+    height: 44rem;
+    max-width: 32rem;
+    max-height: 44rem;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     color: #fff;
+    box-shadow: none;
 }
-.modalBookStamp img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
+.modalBookCoverFrame > img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: min(100%, 24rem);
+    max-height: min(100%, 34rem);
+    object-fit: contain;
+    object-position: center;
+    filter: drop-shadow(0 8px 14px rgb(20 35 45 / 22%));
 }
 .modalBookInfo h3 {
     margin: 8px 0 4px;
@@ -487,9 +509,8 @@
 }
 .modalBookIdentity {
     min-width: 0;
-    padding-bottom: 14px;
-    margin-bottom: 14px;
-    border-bottom: 1px solid var(--color-border, #dbe2ea);
+    padding-bottom: 0;
+    margin-bottom: 0;
 }
 .modalBookIdentity h3 {
     margin: 8px 0 4px;
@@ -524,6 +545,20 @@
     margin: 2px 0 0;
     overflow-wrap: anywhere;
     font-size: 0.84rem;
+}
+.modalBookLog {
+    padding: clamp(14px, 2vw, 22px);
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 11px;
+    background: var(--color-surface, #fff);
+}
+.modalBookLog h4 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+    font-weight: 700;
+}
+.modalBookLog .modalBookFacts {
+    padding-top: 10px;
 }
 .modalBookFlags {
     margin: 0;
@@ -574,11 +609,20 @@
     .modalBookHero {
         flex-direction: row;
         align-items: center;
+        justify-content: flex-start;
     }
-    .modalBookProfile .modalBookStamp {
-        width: clamp(96px, 30vw, 150px);
-        height: clamp(140px, 42vw, 220px);
+    .modalBookProfile .modalBookCoverFrame {
+        width: min(150px, 30vw);
+        height: min(220px, 42vw);
+        max-width: 150px;
+        max-height: 220px;
+        padding: 0;
         flex-shrink: 0;
+    }
+    .modalBookCoverFrame > img {
+        max-width: min(100%, 12rem);
+        max-height: min(100%, 17.6rem);
+        filter: drop-shadow(0 4px 8px rgb(20 35 45 / 20%));
     }
     .modalBookFacts {
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -741,4 +785,11 @@
 .workspaceModal .modalJournalMeta { font-size:1.2rem; }
 .workspaceModal .modalJournalItem h4 { font-size:1.8rem; }
 .workspaceModal .modalSegments button { font-size:1.3rem; }
-.modalBookDescriptionItem { gap:6px; padding:7px 9px; }
+.modalBookDescriptionItem {
+    gap: 8px;
+    padding: 12px;
+}
+.modalBookDescriptionItem > h4,
+.modalBookDescriptionItem > p {
+    margin: 0;
+}

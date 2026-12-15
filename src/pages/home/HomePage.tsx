@@ -5,6 +5,7 @@ import type { Workspace, Dialog, Section } from '../../types';
 import { kindLabels } from '../../types';
 import { todayInSeoul } from '../calendar/components/ReadingCalendar';
 import HomeSectionHeading from './components/HomeSectionHeading';
+import { highResolutionBookImage } from '../../lib/bookImages';
 
 interface Props {
     data: Workspace;
@@ -69,30 +70,49 @@ export default function Home({ data, onDialog, onNavigate }: Props) {
                                 className='homeBookVisual'
                                 aria-label={`${currentBook.title} 상세 보기`}
                                 onClick={() => onDialog({ type: 'book', id: currentBook.id })}>
-                                <span className='homeCoverArt'>
-                                    <span className='homeCoverSeries'>READING EDITION</span>
-                                    <strong>{currentBook.title}</strong>
-                                    <span>{currentBook.author}</span>
-                                    <svg
-                                        viewBox='0 0 100 70'
-                                        aria-hidden='true'
-                                        fill='none'
-                                        stroke='currentColor'
-                                        strokeWidth='.8'>
-                                        {Array.from({ length: 17 }, (_, i) => (
-                                            <path
-                                                key={i}
-                                                d={`M-10 ${22 + i * 3}Q18 ${-3 + i * 2} 45 ${18 + i * 2.5}T110 ${15 + i * 2}`}
-                                            />
-                                        ))}
-                                        <circle
-                                            cx='76'
-                                            cy='16'
-                                            r='6'
-                                            fill='currentColor'
-                                            stroke='none'
+                                <span
+                                    className={`homeCoverArt${currentBook.coverUrl?.startsWith('https://') ? ' hasCoverImage' : ''}`}
+                                    style={{
+                                        aspectRatio:
+                                            currentBook.coverWidthMm && currentBook.coverHeightMm
+                                                ? `${currentBook.coverWidthMm} / ${currentBook.coverHeightMm}`
+                                                : '2 / 3',
+                                    }}>
+                                    {currentBook.coverUrl?.startsWith('https://') ? (
+                                        <img
+                                            className='homeCoverImage'
+                                            src={highResolutionBookImage(currentBook.coverUrl)}
+                                            alt=''
+                                            loading='lazy'
+                                            referrerPolicy='no-referrer'
                                         />
-                                    </svg>
+                                    ) : (
+                                        <>
+                                            <span className='homeCoverSeries'>READING EDITION</span>
+                                            <strong>{currentBook.title}</strong>
+                                            <span>{currentBook.author}</span>
+                                            <svg
+                                                viewBox='0 0 100 70'
+                                                aria-hidden='true'
+                                                fill='none'
+                                                stroke='currentColor'
+                                                strokeWidth='.8'>
+                                                {Array.from({ length: 17 }, (_, i) => (
+                                                    <path
+                                                        key={i}
+                                                        d={`M-10 ${22 + i * 3}Q18 ${-3 + i * 2} 45 ${18 + i * 2.5}T110 ${15 + i * 2}`}
+                                                    />
+                                                ))}
+                                                <circle
+                                                    cx='76'
+                                                    cy='16'
+                                                    r='6'
+                                                    fill='currentColor'
+                                                    stroke='none'
+                                                />
+                                            </svg>
+                                        </>
+                                    )}
                                 </span>
                             </button>
                             <div className='homeBookInfo'>

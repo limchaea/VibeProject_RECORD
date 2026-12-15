@@ -127,7 +127,6 @@ export default function App() {
                         <Library
                             data={data}
                             onDialog={setDialog}
-                            onArchive={() => navigate('archive')}
                         />
                     )}
                     {data && section === 'home' && (

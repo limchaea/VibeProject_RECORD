@@ -1,7 +1,10 @@
 import sqlite3
+import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 KST = timezone(timedelta(hours=9))
+API_BOOKS = json.loads(Path(__file__).with_name('yes24_demo_metadata.json').read_text(encoding='utf-8'))
 
 # Representative Korean editions; the shelf designs are originals, not cover images.
 BOOKS = (
@@ -30,9 +33,21 @@ NOTES = (
 def seed_demo(conn: sqlite3.Connection, user_id: int) -> None:
     book_ids = []
     for design, book in enumerate(BOOKS):
+        metadata = API_BOOKS.get(book[0], {})
+        publication_date = metadata.get('publicationDate', '')
         cursor = conn.execute('''INSERT INTO books
-            (owner_id, design, title, author, publisher, genre, status, total_pages, color, description)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', (user_id, design, *book))
+            (owner_id, design, title, author, publisher, genre, status, total_pages, color, description,
+             isbn, publication_date, series, format, year, rating, url, cover_url, side_cover_url,
+             cover_width_mm, cover_height_mm, thickness_mm)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+            (user_id, design, metadata.get('title') or book[0], metadata.get('author') or book[1],
+             metadata.get('publisher') or book[2], book[3], book[4], metadata.get('totalPages') or book[5],
+             book[6], metadata.get('description') or book[7], metadata.get('isbn') or None,
+             publication_date, metadata.get('series', ''), metadata.get('format', ''),
+             None,
+             metadata.get('rating'), metadata.get('url', ''), metadata.get('coverUrl', ''),
+             metadata.get('sideCoverUrl', ''), metadata.get('coverWidthMm'),
+             metadata.get('coverHeightMm'), metadata.get('thicknessMm')))
         book_ids.append(cursor.lastrowid)
 
     today = datetime.now(KST).date()

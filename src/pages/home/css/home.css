@@ -32,7 +32,6 @@
     gap: 18px;
 }
 .homeTitle {
-    font-size: clamp(3.6rem, 3.8vw, 6.2rem);
     font-weight: 540;
     letter-spacing: -0.067em;
     line-height: 1.25;
@@ -112,6 +111,23 @@
     color: #dce7e8;
     text-align: left;
 }
+.homeCoverArt.hasCoverImage {
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.homeCoverArt.hasCoverImage::before {
+    content: none;
+}
+.homeCoverImage {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center;
+}
 .homeCoverArt::before {
     content: '';
     position: absolute;
@@ -166,7 +182,7 @@
 }
 .homeBookTitle {
     padding: 0;
-    font-size: clamp(1.8rem, 1.6vw, 2.5rem);
+    font-size: clamp(1.7rem, 1.4vw, 2.2rem);
     font-weight: 620;
     text-align: left;
     line-height: 1.3;
@@ -289,14 +305,8 @@
     .homeNotesSpread {
         grid-template-columns: 1fr;
     }
-    .homeTitle {
-        font-size: 3.8rem;
-    }
 }
 @media (max-width: 640px) {
-    .homeTitle {
-        font-size: clamp(2.6rem, 7vw, 3.8rem);
-    }
     .homeSection {
         margin-bottom: 24px;
         padding-top: 18px;

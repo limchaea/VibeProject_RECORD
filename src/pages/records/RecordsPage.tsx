@@ -44,7 +44,7 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
             <header className='pageIntro'>
                 <div className='sectionKicker'>
                     <span />
-                    READING NOTES
+                    03 / READING NOTES
                 </div>
                 <div className='introLine'>
                     <h1>

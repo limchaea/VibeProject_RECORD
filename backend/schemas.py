@@ -41,6 +41,10 @@ class BookInput(CleanText):
     url: str = Field(default='', max_length=2000)
     playlistUrl: str = Field(default='', max_length=2000)
     coverUrl: str = Field(default='', max_length=2000)
+    sideCoverUrl: str = Field(default='', max_length=2000)
+    coverWidthMm: int | None = Field(default=None, strict=True, ge=1, le=1000)
+    coverHeightMm: int | None = Field(default=None, strict=True, ge=1, le=2000)
+    thicknessMm: int | None = Field(default=None, strict=True, ge=1, le=300)
 
     @field_validator('isbn')
     @classmethod

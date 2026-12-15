@@ -203,6 +203,7 @@ function OpenDialog({
             title = book?.title ?? '책을 찾을 수 없어요';
             content = book && (
                 <BookDetail
+                    key={book.id}
                     book={book}
                     entries={data.entries.filter((item) => item.bookId === book.id)}
                     comments={data.comments}

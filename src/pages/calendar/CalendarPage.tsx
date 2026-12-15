@@ -1,6 +1,6 @@
 import './css/calendar.css';
 import { useMemo, useState } from 'react';
-import type { CSSProperties } from 'react';
+import { highResolutionBookImage } from '../../lib/bookImages';
 import Icon from '../../components/Icon';
 import {
     ReadingMonthTable,
@@ -32,6 +32,7 @@ export default function BookCoverCalendar({
     onDialog: (dialog: Dialog) => void;
 }) {
     const [month, setMonth] = useState(() => todayInSeoul().slice(0, 7));
+    const [selectedDay, setSelectedDay] = useState(() => todayInSeoul());
     const grouped = useMemo(() => {
         const byDay = new Map<string, Set<number>>();
         const add = (day: string, bookId: number) => {
@@ -61,7 +62,7 @@ export default function BookCoverCalendar({
             <header className='pageIntro'>
                 <div className='sectionKicker'>
                     <span />
-                    READING RECAP
+                    05 / READING RECAP
                 </div>
                 <div className='introLine'>
                     <h1>
@@ -113,18 +114,25 @@ export default function BookCoverCalendar({
                             <div
                                 className='bookRecapDay'
                                 data-has-books={books.length > 0}
-                                data-today={day === today}>
-                                <span className='bookRecapDate'>{Number(day.slice(-2))}</span>
+                                data-today={day === today}
+                                data-selected={day === selectedDay}>
+                                <button
+                                    className='bookRecapDate'
+                                    type='button'
+                                    aria-pressed={day === selectedDay}
+                                    aria-label={`${readingDateLabel(day)} 선택`}
+                                    onClick={() => setSelectedDay(day)}>
+                                    {Number(day.slice(-2))}
+                                </button>
                                 {books.length > 0 && (
                                     <div
                                         className='bookRecapCovers'
                                         aria-label={`${books.length}권 기록`}>
-                                        {books.slice(0, 3).map((book, index) => (
+                                        {books.slice(0, 1).map((book) => (
                                             <button
                                                 className='bookRecapCover'
                                                 type='button'
                                                 key={book.id}
-                                                style={{ '--cover-order': index } as CSSProperties}
                                                 aria-label={`${book.title} 책 상세 보기`}
                                                 title={book.title}
                                                 onClick={() =>
@@ -132,7 +140,7 @@ export default function BookCoverCalendar({
                                                 }>
                                                 {book.coverUrl?.startsWith('https://') ? (
                                                     <img
-                                                        src={book.coverUrl}
+                                                        src={highResolutionBookImage(book.coverUrl)}
                                                         alt=''
                                                         loading='lazy'
                                                         referrerPolicy='no-referrer'
@@ -145,9 +153,9 @@ export default function BookCoverCalendar({
                                                 )}
                                             </button>
                                         ))}
-                                        {books.length > 3 && (
+                                        {books.length > 1 && (
                                             <span className='bookRecapMore'>
-                                                +{books.length - 3}
+                                                +{books.length - 1}
                                             </span>
                                         )}
                                     </div>

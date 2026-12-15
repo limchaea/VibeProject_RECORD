@@ -1,0 +1,68 @@
+.bookCoverGallery {
+    margin-top: 18px;
+    margin-bottom: clamp(3.2rem, 4vw, 5.2rem);
+}
+.bookCoverGalleryGrid {
+    container-type: inline-size;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+}
+.bookCoverCard {
+    display: grid;
+    place-items: center;
+    min-width: 0;
+    aspect-ratio: 1.75 / 1;
+    padding: clamp(8px, 1cqi, 14px);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+    background: var(--cover-panel-color, var(--panel-bg));
+    transition: transform 0.18s ease, background-color 0.28s ease;
+}
+.bookCoverCard:hover {
+    transform: translateY(-2px);
+}
+.bookCoverCardImage {
+    display: block;
+    width: auto;
+    height: clamp(90px, 9cqi, 180px);
+    max-width: 100%;
+    object-fit: contain;
+    object-position: center;
+    filter: drop-shadow(0 3px 5px #102d3c45);
+}
+.bookCoverCardFallback {
+    display: grid;
+    place-items: center;
+    width: 45%;
+    height: 82%;
+    color: #ffffffdd;
+    background: #183b4c40;
+    box-shadow: 0 3px 5px #102d3c45;
+}
+@media (max-width: 1200px) {
+    .bookCoverGalleryGrid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+@media (max-width: 900px) {
+    .bookCoverGalleryGrid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+@media (max-width: 640px) {
+    .bookCoverGalleryGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+}
+@media (max-width: 380px) {
+    .bookCoverGalleryGrid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .bookCoverCard {
+        transition: none;
+    }
+}
