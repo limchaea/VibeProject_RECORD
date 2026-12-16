@@ -2,7 +2,7 @@
 .readingCalendar,
 .archiveControlRow {
     --readingInk: #073d5b;
-    --readingWash: #e7eff4;
+    --readingWash: var(--shelf-container-bg);
     --readingSelect: #073d5b;
     --readingSelectText: #fff;
     --readingHeatZero: #ffffff;
@@ -37,7 +37,7 @@
 }
 :root[data-theme='dark'] :is(.readingStats, .readingCalendar, .archiveControlRow) {
     --readingInk: #b6d4e6;
-    --readingWash: #283d4b;
+    --readingWash: var(--shelf-container-bg);
     --readingSelect: #b3d5ea;
     --readingSelectText: #102e3e;
     --readingHeatZero: #1e303d;
@@ -323,7 +323,7 @@
     padding: clamp(18px, 3vw, 34px);
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
-    background: linear-gradient(105deg, var(--readingWash) 20%, var(--color-surface));
+    background: var(--readingWash);
 }
 .readingEditorialWithBooks {
     align-items: center;

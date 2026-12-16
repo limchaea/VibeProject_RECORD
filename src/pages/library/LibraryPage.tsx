@@ -42,10 +42,13 @@ export default function Library({ data, onDialog, refresh }: Props) {
             setDimensionBusy(false);
         }
     }
+    const search = query.trim().toLowerCase();
     const filtered = data.books.filter(
         (book) =>
             (status === 'all' || book.status === status) &&
-            `${book.title} ${book.author}`.toLowerCase().includes(query.trim().toLowerCase()),
+            (!search || [book.title, book.author, book.series].some(
+                value => (value ?? '').toLowerCase().includes(search),
+            )),
     );
     const cardBooks = [...filtered].sort(
         (a, b) =>
@@ -83,8 +86,8 @@ export default function Library({ data, onDialog, refresh }: Props) {
                             type='search'
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder='책 제목, 저자 또는 ISBN으로 검색'
-                            aria-label='책 제목, 저자 또는 ISBN으로 검색'
+                            placeholder='책 제목, 저자 또는 시리즈명으로 검색'
+                            aria-label='책 제목, 저자 또는 시리즈명으로 검색'
                         />
                     </label>
                     <div className='toolGroup'>
@@ -140,7 +143,7 @@ export default function Library({ data, onDialog, refresh }: Props) {
                 </div>
                 {dimensionMessage && <p role='status'>{dimensionMessage}</p>}
                 {view === 'shelf' ? (
-                    <>
+                    <div className='libraryShelfBackdrop'>
                         <div className='shelfPanel shelfPanelBare'>
                             <BookShelf
                                 books={filtered}
@@ -161,7 +164,7 @@ export default function Library({ data, onDialog, refresh }: Props) {
                         <div className='libraryEmptyShelfSlot' aria-label='빈 선반'>
                             <div className='shelfLedge libraryEmptyShelf' aria-hidden='true' />
                         </div>
-                    </>
+                    </div>
                 ) : filtered.length ? (
                     <BookCoverGallery
                         books={cardBooks}

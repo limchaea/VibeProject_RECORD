@@ -37,6 +37,7 @@ html {
     --finished-dot: #6d9489;
     --planned-dot: #a19a82;
     --shelf-line: #becdd6;
+    --shelf-container-bg: #e7eff4;
     --space-1: 0.4rem;
     --space-2: 0.8rem;
     --space-3: 1.2rem;
@@ -93,6 +94,7 @@ html {
     --finished-dot: #95af90;
     --planned-dot: #bcac96;
     --shelf-line: #3c4a57;
+    --shelf-container-bg: #283d4b;
     --shadow: 0 0.1rem 0.3rem #0004;
 }
 * {

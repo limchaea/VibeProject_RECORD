@@ -133,6 +133,21 @@
     height: var(--library-shelf-height);
 }
 .librarySection .shelfPanelBare { height: auto; }
+.libraryShelfBackdrop {
+    background: var(--shelf-container-bg);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius);
+}
+.libraryShelfBackdrop .libraryEmptyShelfSlot {
+    margin-bottom: 16px;
+}
+.libraryShelfBackdrop .shelfPanelBare .shelfLedge,
+.libraryShelfBackdrop .libraryEmptyShelfSlot .shelfLedge {
+    --ledge-inset: calc(clamp(28px, 3.4vw, 58px) - 12px);
+    width: calc(100% - 2 * var(--ledge-inset));
+    flex: 0 0 auto;
+    margin-inline: var(--ledge-inset);
+}
 .shelfPanelBare .shelfStage {
     background: transparent;
 }
