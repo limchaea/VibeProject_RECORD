@@ -45,7 +45,7 @@ export default function Home({ data, onDialog, onNavigate }: Props) {
                     </time>
                 </div>
                 <div className='homeHeaderRow'>
-                    <h1 className='homeTitle'>오늘도, 한 페이지.</h1>
+                    <h1 className='homeTitle'>A Page for Today.</h1>
                     <button
                         className='primaryAction homeAddBtn'
                         onClick={() =>
@@ -281,4 +281,3 @@ export default function Home({ data, onDialog, onNavigate }: Props) {
         </div>
     );
 }
-

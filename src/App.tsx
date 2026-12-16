@@ -106,7 +106,6 @@ export default function App() {
                         <span className='breadcrumbSlash'>/</span>
                         <strong>{sectionName}</strong>
                     </div>
-                    <span className='barEdition'>A PERSONAL READING ARCHIVE</span>
                     <div className='themeArea'>
                         <span className='themeName'>{dark ? 'Dark mode' : 'Light mode'}</span>
                         <ThemeControl

@@ -47,7 +47,7 @@ html {
     --text-base: 1.5rem;
     --text-lg: 1.8rem;
     --text-xl: 2.4rem;
-    --font-page-title: clamp(3rem, 3.1vw, 4.4rem);
+    --font-page-title: clamp(2.6rem, 2.65vw, 3.8rem);
     --font-section-title: clamp(2rem, 1.85vw, 2.7rem);
     --font-feature-title: clamp(2.2rem, 3.1vw, 3.7rem);
     --font-stat-value: clamp(2.1rem, 2.7vw, 3.1rem);
@@ -55,6 +55,7 @@ html {
     --radius: 0.4rem;
     --shadow: 0 0.1rem 0.3rem #142a3414;
     font-family:
+        Outfit,
         'Pretendard Variable',
         Pretendard,
         -apple-system,
@@ -348,7 +349,7 @@ address {
 .pageFooter,
 .recordMeta,
 .navCounter {
-    font-family: 'Pretendard Variable', Pretendard, Arial, sans-serif;
+    font-family: Outfit, 'Pretendard Variable', Pretendard, Arial, sans-serif;
     font-variant-numeric: tabular-nums;
 }
 .eyebrow {
@@ -512,16 +513,6 @@ address {
     justify-content: space-between;
     padding: 0 clamp(2.6rem, 3.7vw, 7rem);
 }
-.barEdition {
-    position: absolute;
-    left: 50%;
-    transform: translateX(-50%);
-    font-size: 0.8rem;
-    letter-spacing: 0.19em;
-    font-weight: 600;
-    color: var(--color-muted);
-    white-space: nowrap;
-}
 .breadcrumb,
 .themeArea,
 .breadcrumbIcon {
@@ -560,7 +551,7 @@ address {
     width: 100%;
     max-width: none;
     margin: 0;
-    padding: 3.6rem clamp(7.2rem, 7vw, 15rem) 0;
+    padding: 3.6rem 7.6rem 0 clamp(7.6rem, calc(7vw + 0.4rem), 10rem);
     outline: none;
 }
 .pageFooter {
@@ -621,7 +612,7 @@ address {
         margin-top: 7.2rem;
     }
     .topBar {
-        height: 7.2rem;
+        height: 6.4rem;
     }
 }
 @media (max-height: 805px) and (min-width: 761px) {
@@ -668,9 +659,6 @@ address {
     .accountButton {
         margin-left: 1.1rem;
         margin-right: 1.1rem;
-    }
-    .barEdition {
-        display: none;
     }
 }
 @media (max-width: 760px) {
@@ -791,13 +779,13 @@ address {
         position: fixed;
         z-index: 25;
         inset: 0 0 auto;
-        height: 7.2rem;
+        height: 6.4rem;
         width: 100%;
         padding: 0 2.8rem;
         background: var(--color-bg);
     }
     .contentShell {
-        padding-top: 7.2rem;
+        padding-top: 6.4rem;
     }
     .topBrand {
         position: absolute;
@@ -814,8 +802,8 @@ address {
     }
     .topBrandMark {
         font-family: Boska, 'Times New Roman', serif;
-        font-size: clamp(3.4rem, 3vw, 4.8rem);
-        font-weight: 700;
+        font-size: clamp(3.1rem, 2.7vw, 4.2rem);
+        font-weight: 900;
         line-height: 1;
         letter-spacing: 0.01em;
     }
@@ -832,9 +820,6 @@ address {
         top: 50%;
         transform: translateY(-50%);
     }
-    .topBar .barEdition {
-        left: 50%;
-    }
     .topBar .themeArea {
         margin-left: auto;
     }
@@ -848,7 +833,7 @@ address {
         display: block;
         position: fixed;
         z-index: 0;
-        inset: 7.2rem 0 0;
+        inset: 6.4rem 0 0;
         overflow: hidden;
         pointer-events: none;
     }
@@ -884,10 +869,11 @@ address {
     .primaryNav {
         position: absolute;
         z-index: 2;
-        top: 37vh;
-        left: var(--menu-left);
+        top: calc(50% + 3.2rem);
+        left: calc(var(--menu-left) - 2.6rem);
         width: var(--menu-width);
         margin: 0;
+        transform: translateY(-50%);
     }
     .navLabel {
         display: inline-flex;
@@ -901,6 +887,7 @@ address {
         font-size: 0.8rem;
         letter-spacing: 0.2em;
         color: var(--color-primary);
+        transform: translateX(-2.4rem);
     }
     .navLabel span:nth-child(2) {
         opacity: 0.5;
@@ -916,6 +903,15 @@ address {
         margin: 0 0 0.5rem;
         font-size: 1.3rem;
         box-shadow: none;
+    }
+    /* Curve the menu along the visible right edge of the vinyl; keep it on the record. */
+    .primaryNav .navItem:nth-of-type(1),
+    .primaryNav .navItem:nth-of-type(6) {
+        transform: translateX(-2.4rem);
+    }
+    .primaryNav .navItem:nth-of-type(2),
+    .primaryNav .navItem:nth-of-type(5) {
+        transform: translateX(-0.8rem);
     }
     .navItem:hover:not(.navActive) {
         background: transparent;
@@ -1015,6 +1011,9 @@ address {
     }
     .recordStage {
         inset: 6.4rem 0 0;
+    }
+    .primaryNav {
+        top: calc(50% + 3.2rem);
     }
     .wordmark {
         font-size: 4.5rem;
