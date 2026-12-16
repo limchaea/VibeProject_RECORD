@@ -38,7 +38,7 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
         setDateFilter('all');
     }
     const hasActiveFilter = bookFilter !== 'all' || dateFilter !== 'all';
-    const tabLabel: Record<RecordTab, string> = { quote: '문장', thought: '생각' };
+    const tabLabel: Record<RecordTab, string> = { quote: 'Quotes', thought: 'Thoughts' };
     return (
         <div className='recordsPage'>
             {/* ── Header ── */}
@@ -66,7 +66,7 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
                             )
                         }>
                         <Icon name='plus' size={16} />
-                        기록 추가
+                        Add Record
                     </button>
                 </div>
                 <p>책에서 발견한 문장과 생각을 모아두는 곳이에요.</p>
@@ -93,13 +93,14 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
             </div>
             {/* ── Filters ── */}
             <div className='recordsFilters' aria-label='필터'>
-                <div className='selectWrap'>
+                <div className='selectWrap recordsBookFilter'>
                     <Icon name='book' size={14} />
                     <RecordSelect
+                        id='records-book'
                         aria-label='책 필터'
                         value={bookFilter}
                         onChange={(e) => setBookFilter(e.target.value)}>
-                        <option value='all'>모든 책</option>
+                        <option value='all'>All Books</option>
                         {booksWithEntries.map((b) => (
                             <option key={b.id} value={String(b.id)}>
                                 {b.title}
@@ -108,13 +109,14 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
                     </RecordSelect>
                     <Icon name='down' size={11} />
                 </div>
-                <div className='selectWrap'>
+                <div className='selectWrap recordsDateFilter'>
                     <Icon name='archive' size={14} />
                     <RecordSelect
+                        id='records-date'
                         aria-label='날짜 필터'
                         value={dateFilter}
                         onChange={(e) => setDateFilter(e.target.value)}>
-                        <option value='all'>모든 날짜</option>
+                        <option value='all'>All Dates</option>
                         {availableDates.map((m) => (
                             <option key={m} value={m}>
                                 {m.replace(/-/g, '. ')}
@@ -164,8 +166,11 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
                             </>
                         ) : (
                             <>
-                                <h3>아직 {tabLabel[tab]}이 없어요</h3>
-                                <p>책을 읽다가 마음에 남은 {tabLabel[tab]}을 기록해 보세요.</p>
+                                <h3>아직 {tab === 'quote' ? '문장' : '생각'}이 없어요</h3>
+                                <p>
+                                    책을 읽다가 마음에 남은 {tab === 'quote' ? '문장' : '생각'}을
+                                    기록해 보세요.
+                                </p>
                                 <button
                                     onClick={() =>
                                         onDialog(
@@ -184,12 +189,10 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
             {/* ── Footer link to Archive ── */}
             <div className='recordsArchiveLink'>
                 <button className='textLink' onClick={() => onNavigate('archive')}>
-                    전체 독서 기록 보기
+                    All Record
                     <Icon name='arrow' size={14} />
                 </button>
             </div>
         </div>
     );
 }
-
-

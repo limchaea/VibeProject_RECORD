@@ -1,6 +1,6 @@
 import './css/calendar.css';
 import { useMemo, useState } from 'react';
-import { highResolutionBookImage } from '../../lib/bookImages';
+import { BookCoverImage } from '../../components/BookCoverImage';
 import Icon from '../../components/Icon';
 import {
     ReadingMonthTable,
@@ -138,19 +138,14 @@ export default function BookCoverCalendar({
                                                 onClick={() =>
                                                     onDialog({ type: 'book', id: book.id })
                                                 }>
-                                                {book.coverUrl?.startsWith('https://') ? (
-                                                    <img
-                                                        src={highResolutionBookImage(book.coverUrl)}
+                                                    <BookCoverImage book={book}
                                                         alt=''
                                                         loading='lazy'
                                                         referrerPolicy='no-referrer'
-                                                    />
-                                                ) : (
-                                                    <span className='bookRecapFallback'>
+                                                        fallback={<span className='bookRecapFallback'>
                                                         <strong>{book.title}</strong>
                                                         <small>{book.author}</small>
-                                                    </span>
-                                                )}
+                                                    </span>} />
                                             </button>
                                         ))}
                                         {books.length > 1 && (

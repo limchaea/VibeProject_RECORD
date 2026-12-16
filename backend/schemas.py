@@ -1,5 +1,6 @@
 import re
 from datetime import date
+from urllib.parse import urlsplit
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -10,6 +11,19 @@ Page = Annotated[int, Field(strict=True, ge=1, le=100_000)]
 
 class CleanText(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
+
+
+class ImageCrop(BaseModel):
+    x: float = Field(ge=0, lt=1)
+    y: float = Field(ge=0, lt=1)
+    width: float = Field(gt=0, le=1)
+    height: float = Field(gt=0, le=1)
+
+    @model_validator(mode='after')
+    def bounds(self):
+        if self.x + self.width > 1.000000001 or self.y + self.height > 1.000000001:
+            raise ValueError('크롭 영역은 이미지 내부에 있어야 합니다.')
+        return self
 
 
 class BookInput(CleanText):
@@ -42,9 +56,43 @@ class BookInput(CleanText):
     playlistUrl: str = Field(default='', max_length=2000)
     coverUrl: str = Field(default='', max_length=2000)
     sideCoverUrl: str = Field(default='', max_length=2000)
+    customCoverUrl: str | None = Field(default=None, max_length=2000)
+    customSideCoverUrl: str | None = Field(default=None, max_length=2000)
+    coverCrops: dict[str, ImageCrop] | None = None
+    sideCoverCrops: dict[str, ImageCrop] | None = None
     coverWidthMm: int | None = Field(default=None, strict=True, ge=1, le=1000)
     coverHeightMm: int | None = Field(default=None, strict=True, ge=1, le=2000)
     thicknessMm: int | None = Field(default=None, strict=True, ge=1, le=300)
+    dimensionSources: dict[str, str] | None = None
+
+    @field_validator('dimensionSources')
+    @classmethod
+    def dimension_keys(cls, value):
+        if value is not None and not set(value) <= {'coverWidthMm', 'coverHeightMm', 'thicknessMm'}:
+            raise ValueError('알 수 없는 규격 항목입니다.')
+        if value and any(source not in ('user', 'yes24', 'national-library', 'legacy') and
+                         not re.fullmatch(r'edition:97[89][0-9]{10}', source) for source in value.values()):
+            raise ValueError('알 수 없는 규격 출처입니다.')
+        return value
+
+    @field_validator('customCoverUrl', 'customSideCoverUrl')
+    @classmethod
+    def image_url(cls, value: str | None) -> str | None:
+        if not value:
+            return value
+        value = value.strip()
+        if not value:
+            return ''
+        try:
+            parsed = urlsplit(value)
+            valid = (parsed.scheme in ('http', 'https') and parsed.hostname and
+                     not parsed.username and not parsed.password and not re.search(r'\s', value))
+            _ = parsed.port
+        except ValueError:
+            valid = False
+        if not valid:
+            raise ValueError('HTTP 또는 HTTPS 이미지 URL을 입력해 주세요.')
+        return value
 
     @field_validator('isbn')
     @classmethod

@@ -6,9 +6,27 @@ from unittest.mock import patch
 from urllib.parse import parse_qs, urlparse
 
 from . import library
+from .book_dimensions import dimension_mm, nlk_dimensions
 
 
 class NLKSearchTests(TestCase):
+    def test_physical_dimensions_and_sources(self):
+        yes = library.yes24_item({'isbn13': '9780306406157', 'width': 145, 'length': 210, 'height': 22})
+        self.assertEqual((yes['coverWidthMm'], yes['coverHeightMm'], yes['thicknessMm']), (145, 210, 22))
+        self.assertEqual(yes['dimensionSources']['thicknessMm'], 'yes24')
+        self.assertIsNone(dimension_mm(-1, 300))
+        self.assertIsNone(dimension_mm('unknown', 300))
+        self.assertEqual(nlk_dimensions('14.5 x 21 cm')['coverHeightMm'], 210)
+        self.assertEqual(nlk_dimensions('23 cm')['coverHeightMm'], 230)
+        self.assertIsNone(nlk_dimensions('unknown')['coverHeightMm'])
+        target = nlk_dimensions('23 cm')
+        library.merge_dimensions(target, yes)
+        self.assertEqual(target['coverHeightMm'], 210)
+        self.assertEqual(target['dimensionSources']['coverHeightMm'], 'yes24')
+        target['dimensionSources']['coverHeightMm'] = 'user'
+        library.merge_dimensions(target, nlk_dimensions('24 cm'))
+        self.assertEqual(target['coverHeightMm'], 210)
+
     def test_contributor_excludes_reviewers_and_keeps_multiple_roles(self):
         self.assertEqual(library.contributor_names('A 저; B 저; C 감수; D 역; E 옮김; F 삽화'),
                          ('A, B', 'D, E'))

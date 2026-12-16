@@ -76,6 +76,18 @@
     color: var(--color-text);
     background: var(--color-surface);
 }
+.libraryStatusFilter {
+    box-sizing: border-box;
+    width: 112px;
+    flex: 0 0 112px;
+}
+.libraryStatusFilter .recordSelect {
+    flex: 1;
+}
+.libraryStatusFilter .recordSelectTrigger,
+.recordDropdownMenu[id^='library-status-menu-'] {
+    font-size: 12px;
+}
 .toolDivider {
     height: 15px;
     width: 1px;
@@ -120,6 +132,7 @@
     width: 100%;
     height: var(--library-shelf-height);
 }
+.librarySection .shelfPanelBare { height: auto; }
 .shelfPanelBare .shelfStage {
     background: transparent;
 }

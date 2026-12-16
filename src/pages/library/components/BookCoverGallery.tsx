@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { CSSProperties } from 'react';
 import type { Book } from '../../../types';
 import Icon from '../../../components/Icon';
-import { highResolutionBookImage } from '../../../lib/bookImages';
+import { BookCoverImage } from '../../../components/BookCoverImage';
 import '../css/book-cover-gallery.css';
 
 const panelColors = [
@@ -82,9 +82,7 @@ function extractCoverColor(image: HTMLImageElement): string | null {
 }
 
 function CoverCard({ book, onSelect }: { book: Book; onSelect: (book: Book) => void }) {
-    const [failed, setFailed] = useState(false);
     const [coverColor, setCoverColor] = useState<string | null>(null);
-    const cover = highResolutionBookImage(book.coverUrl);
     const panelStyle = {
         '--cover-panel-color': coverColor ?? panelColors[Math.abs(book.design) % panelColors.length],
     } as CSSProperties;
@@ -97,10 +95,8 @@ function CoverCard({ book, onSelect }: { book: Book; onSelect: (book: Book) => v
             style={panelStyle}
             title={`${book.title} · ${book.author}`}
             aria-label={`${book.title} 표지 보기`}>
-                {cover && !failed ? (
-                    <img
+                    <BookCoverImage book={book}
                         className='bookCoverCardImage'
-                        src={cover}
                         alt={`${book.title} 표지`}
                         loading='lazy'
                         referrerPolicy='no-referrer'
@@ -111,13 +107,10 @@ function CoverCard({ book, onSelect }: { book: Book; onSelect: (book: Book) => v
                             probe.onload = () => setCoverColor(extractCoverColor(probe));
                             probe.src = source.currentSrc || source.src;
                         }}
-                        onError={() => setFailed(true)}
-                    />
-                ) : (
-                    <span className='bookCoverCardFallback' aria-hidden='true'>
+                        fallback={<span className='bookCoverCardFallback' aria-hidden='true'>
                         <Icon name='book' size={25} />
-                    </span>
-                )}
+                    </span>}
+                    />
         </button>
     );
 }

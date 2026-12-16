@@ -14,12 +14,13 @@ export function DropdownOverlay({ anchor, close, children, id }: {
         el.setAttribute('popover', 'manual');
         el.showPopover();
         const place = () => {
-            const r = target.getBoundingClientRect();
-            el.style.width = `${r.width}px`;
+            const r = (target.closest('.selectWrap') ?? target).getBoundingClientRect();
+            const width = Math.min(r.width, window.innerWidth - 16);
+            el.style.width = `${width}px`;
             const below = window.innerHeight - r.bottom - 8, above = r.top - 8;
             const up = below < Math.min(el.scrollHeight, 240) && above > below;
             const max = Math.max(40, Math.min(240, up ? above : below));
-            Object.assign(el.style, { left: `${r.left}px`, width: `${r.width}px`, maxHeight: `${max}px`,
+            Object.assign(el.style, { left: `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8))}px`, maxHeight: `${max}px`,
                 top: up ? `${r.top - 4 - Math.min(el.scrollHeight, max)}px` : `${r.bottom + 4}px` });
         };
         place();

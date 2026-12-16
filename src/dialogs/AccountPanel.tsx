@@ -35,7 +35,7 @@ export default function AccountPanel({
                         type='button'
                         disabled={busy}
                         onClick={() => navigate(null)}>
-                        닫기
+                        Close
                     </button>
                     <button
                         className='modalButton modalPrimary'

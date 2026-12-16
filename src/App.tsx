@@ -126,6 +126,7 @@ export default function App() {
                         <Library
                             data={data}
                             onDialog={setDialog}
+                            refresh={refresh}
                         />
                     )}
                     {data && section === 'home' && (

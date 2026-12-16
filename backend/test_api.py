@@ -1,5 +1,6 @@
 """In-process API tests: python -m unittest backend.test_api (no server required)."""
 import asyncio
+from contextlib import closing
 from datetime import datetime
 from http.cookies import SimpleCookie
 import json
@@ -57,6 +58,121 @@ class ReadingArchiveTests(IsolatedAsyncioTestCase):
         self.assertEqual(status, 200, payload)
         self.assertEqual(headers[b'cache-control'], b'private, no-store')
         return payload
+    async def test_custom_book_images_are_independent_and_owned(self):
+        await self.get_workspace()
+        base = {'title': 'Image test', 'author': 'Test', 'coverUrl': 'https://example.org/original.jpg',
+                'sideCoverUrl': 'https://example.org/spine.jpg'}
+        status, book, _ = await self.reader.call('POST', 'books', {
+            **base, 'customCoverUrl': ' https://example.org/custom.jpg ',
+            'customSideCoverUrl': 'https://example.org/custom-spine.jpg'})
+        self.assertEqual(status, 201, book)
+        self.assertEqual(book['customCoverUrl'], 'https://example.org/custom.jpg')
+        path = f"books/{book['id']}"
+        status, updated, _ = await self.reader.call('PUT', path, {**base, 'customCoverUrl': ''})
+        self.assertEqual(status, 200, updated)
+        self.assertEqual(updated['coverUrl'], base['coverUrl'])
+        self.assertEqual(updated['customCoverUrl'], '')
+        self.assertEqual(updated['customSideCoverUrl'], 'https://example.org/custom-spine.jpg')
+        self.assertEqual((await self.reader.call('PUT', path, {**base, 'customCoverUrl': 'file:///tmp/image'}))[0], 422)
+        other = Browser()
+        await self.get_workspace(other)
+        self.assertEqual((await other.call('PUT', path, base))[0], 404)
+        saved = next(b for b in (await self.get_workspace())['books'] if b['id'] == book['id'])
+        self.assertEqual(saved['customSideCoverUrl'], updated['customSideCoverUrl'])
+
+    async def test_custom_image_migration_preserves_originals(self):
+        await self.get_workspace()
+        status, book, _ = await self.reader.call('POST', 'books', {
+            'title': 'Migration test', 'author': 'Test', 'coverUrl': 'https://example.org/old.jpg'})
+        self.assertEqual(status, 201)
+        with closing(storage.get_db()) as conn, conn:
+            conn.execute('ALTER TABLE books DROP COLUMN custom_cover_url')
+            conn.execute('ALTER TABLE books DROP COLUMN custom_side_cover_url')
+        storage.init_db()
+        storage.init_db()
+        saved = next(b for b in (await self.get_workspace())['books'] if b['id'] == book['id'])
+        self.assertEqual(saved['coverUrl'], 'https://example.org/old.jpg')
+        self.assertEqual(saved['customCoverUrl'], '')
+        self.assertEqual(saved['customSideCoverUrl'], '')
+
+    async def test_image_crops_are_url_bound_and_owned(self):
+        await self.get_workspace()
+        cover, spine, custom = 'https://example.org/c.jpg', 'https://example.org/s.jpg', 'https://example.org/custom.jpg'
+        crop = {'x': .1, 'y': .05, 'width': .4, 'height': .9}
+        base = {'title': 'Crop test', 'author': 'Test', 'coverUrl': cover, 'sideCoverUrl': spine,
+                'customCoverUrl': custom, 'coverCrops': {cover: crop, custom: crop}, 'sideCoverCrops': {spine: crop}}
+        status, book, _ = await self.reader.call('POST', 'books', base)
+        self.assertEqual(status, 201, book)
+        path = f"books/{book['id']}"
+        saved = next(b for b in (await self.get_workspace())['books'] if b['id'] == book['id'])
+        self.assertEqual(saved['coverCrops'], base['coverCrops'])
+        self.assertEqual(saved['sideCoverCrops'], base['sideCoverCrops'])
+        status, restored, _ = await self.reader.call('PUT', path, {**base, 'customCoverUrl': ''})
+        self.assertEqual(status, 200)
+        self.assertEqual(restored['coverCrops'], {cover: crop})
+        self.assertEqual(restored['sideCoverCrops'], {spine: crop})
+        self.assertEqual((await self.reader.call('PUT', path, {**base, 'coverCrops': {cover: {**crop, 'width': 1}}}))[0], 422)
+        other = Browser()
+        await self.get_workspace(other)
+        self.assertEqual((await other.call('PUT', path, base))[0], 404)
+
+    async def test_crop_migration_preserves_book(self):
+        await self.get_workspace()
+        status, book, _ = await self.reader.call('POST', 'books', {
+            'title': 'Crop migration', 'author': 'Test', 'sideCoverUrl': 'https://example.org/s.jpg'})
+        self.assertEqual(status, 201)
+        with closing(storage.get_db()) as conn, conn:
+            conn.execute('ALTER TABLE books DROP COLUMN cover_crops')
+            conn.execute('ALTER TABLE books DROP COLUMN side_cover_crops')
+        storage.init_db()
+        storage.init_db()
+        saved = next(b for b in (await self.get_workspace())['books'] if b['id'] == book['id'])
+        self.assertEqual(saved['sideCoverUrl'], book['sideCoverUrl'])
+        self.assertEqual(saved['coverCrops'], {})
+        self.assertEqual(saved['sideCoverCrops'], {})
+
+    async def test_dimension_backfill_preserves_user_values_and_ownership(self):
+        await self.get_workspace()
+        payload = {'title': 'Dimensions', 'author': 'Test', 'isbn': '9780306406157',
+                   'coverHeightMm': 225, 'dimensionSources': {'coverHeightMm': 'user'},
+                   'coverUrl': 'https://example.org/cover.jpg'}
+        status, book, _ = await self.reader.call('POST', 'books', payload)
+        self.assertEqual(status, 201)
+        found = {'coverWidthMm': 150, 'coverHeightMm': 210, 'thicknessMm': 20,
+                 'dimensionSources': dict.fromkeys(('coverWidthMm', 'coverHeightMm', 'thicknessMm'), 'yes24')}
+        with patch('backend.library.lookup_public_dimensions', return_value=found):
+            status, result, _ = await self.reader.call('POST', 'books/dimensions/backfill')
+        self.assertEqual(status, 200)
+        self.assertEqual(result['updated'], 1)
+        saved = next(b for b in (await self.get_workspace())['books'] if b['id'] == book['id'])
+        self.assertEqual(saved['coverHeightMm'], 225)
+        self.assertEqual(saved['dimensionSources']['coverHeightMm'], 'user')
+        self.assertEqual(saved['thicknessMm'], 20)
+        self.assertEqual(saved['coverUrl'], payload['coverUrl'])
+        self.assertEqual((await self.reader.call('POST', 'books/dimensions/backfill'))[1]['updated'], 0)
+        other = Browser()
+        await self.get_workspace(other)
+        self.assertEqual((await other.call('POST', 'books/dimensions/backfill'))[1]['updated'], 0)
+
+    async def test_confirmed_edition_dimensions_preserve_existing_values(self):
+        await self.get_workspace()
+        base = {'title': 'Edition test', 'author': 'Test'}
+        status, source, _ = await self.reader.call('POST', 'books', {**base, 'isbn': '9780306406157',
+            'coverWidthMm': 150, 'dimensionSources': {'coverWidthMm': 'user'}})
+        self.assertEqual(status, 201)
+        status, target, _ = await self.reader.call('POST', 'books', {**base, 'isbn': '9788937460449'})
+        self.assertEqual(status, 201)
+        path = f"books/{target['id']}"
+        update = {**base, 'isbn': '9788937460449', 'coverWidthMm': 150,
+                  'dimensionSources': {'coverWidthMm': 'edition:9780306406157'}}
+        status, saved, _ = await self.reader.call('PUT', path, update)
+        self.assertEqual(status, 200, saved)
+        self.assertEqual(saved['dimensionSources']['coverWidthMm'], 'edition:9780306406157')
+        self.assertEqual((await self.reader.call('PUT', path, {**update, 'coverWidthMm': 151}))[0], 422)
+        other = Browser()
+        await self.get_workspace(other)
+        self.assertEqual((await other.call('POST', 'books', update))[0], 422)
+        self.assertEqual((await self.reader.call('PUT', path, update))[0], 200)
     async def test_isbn_remains_internal_book_metadata(self):
         await self.get_workspace()
         status, created, _ = await self.reader.call('POST', 'books', {

@@ -5,16 +5,43 @@ import Icon from '../../components/Icon';
 import BookShelf from './components/BookShelf';
 import BookCoverGallery from './components/BookCoverGallery';
 import { statusLabels, type Workspace, type Dialog, type ReadingStatus } from '../../types';
+import { api } from '../../lib/api';
 
 interface Props {
     data: Workspace;
     onDialog: (value: Dialog) => void;
+    refresh: () => Promise<void>;
 }
 
-export default function Library({ data, onDialog }: Props) {
+export default function Library({ data, onDialog, refresh }: Props) {
     const [query, setQuery] = useState('');
     const [status, setStatus] = useState('all');
     const [view, setView] = useState<'shelf' | 'cards'>('shelf');
+    const [dimensionBusy, setDimensionBusy] = useState(false);
+    const [dimensionMessage, setDimensionMessage] = useState('');
+    async function fillDimensions() {
+        setDimensionBusy(true);
+        setDimensionMessage('');
+        let after: number | null = 0,
+            updated = 0;
+        try {
+            do {
+                const response: Response = await api(`books/dimensions/backfill?after=${after}`, {
+                    method: 'POST',
+                });
+                if (!response.ok) throw Error();
+                const result: { updated: number; next: number | null } = await response.json();
+                updated += result.updated;
+                after = result.next;
+            } while (after !== null);
+            setDimensionMessage(`규격 ${updated}권 보완`);
+        } catch {
+            setDimensionMessage('규격 보완을 완료하지 못했어요.');
+        } finally {
+            await refresh().catch(() => {});
+            setDimensionBusy(false);
+        }
+    }
     const filtered = data.books.filter(
         (book) =>
             (status === 'all' || book.status === status) &&
@@ -42,7 +69,8 @@ export default function Library({ data, onDialog }: Props) {
                     <button
                         className='primaryAction'
                         onClick={() => onDialog({ type: 'bookForm' })}>
-                        <Icon name='plus' size={16} />책 등록
+                        <Icon name='plus' size={16} />
+                        Add Book
                     </button>
                 </div>
                 <p>읽고, 기억하고, 간직하는 나만의 책장.</p>
@@ -55,18 +83,32 @@ export default function Library({ data, onDialog }: Props) {
                             type='search'
                             value={query}
                             onChange={(event) => setQuery(event.target.value)}
-                            placeholder='책 제목, 저자로 검색'
-                            aria-label='책 제목, 저자로 검색'
+                            placeholder='책 제목, 저자 또는 ISBN으로 검색'
+                            aria-label='책 제목, 저자 또는 ISBN으로 검색'
                         />
                     </label>
                     <div className='toolGroup'>
-                        <div className='selectWrap'>
+                        {data.books.some(
+                            (b) =>
+                                b.isbn && (!b.coverWidthMm || !b.coverHeightMm || !b.thicknessMm),
+                        ) && (
+                            <button
+                                type='button'
+                                className='modalButton'
+                                disabled={dimensionBusy}
+                                onClick={() => void fillDimensions()}
+                                title='ISBN으로 YES24 및 국립중앙도서관 규격을 조회합니다'>
+                                {dimensionBusy ? '규격 조회 중…' : '규격 보완'}
+                            </button>
+                        )}
+                        <div className='selectWrap libraryStatusFilter'>
                             <Icon name='filter' size={15} />
                             <RecordSelect
+                                id='library-status'
                                 aria-label='독서 상태 필터'
                                 value={status}
                                 onChange={(event) => setStatus(event.target.value)}>
-                                <option value='all'>전체 상태</option>
+                                <option value='all'>All</option>
                                 {(Object.keys(statusLabels) as ReadingStatus[]).map((item) => (
                                     <option key={item} value={item}>
                                         {statusLabels[item]}
@@ -96,17 +138,23 @@ export default function Library({ data, onDialog }: Props) {
                         </div>
                     </div>
                 </div>
+                {dimensionMessage && <p role='status'>{dimensionMessage}</p>}
                 {view === 'shelf' ? (
                     <>
                         <div className='shelfPanel shelfPanelBare'>
                             <BookShelf
                                 books={filtered}
+                                allBooks={data.books}
                                 onSelect={(book) => onDialog({ type: 'book', id: book.id })}
                             />
                             {!filtered.length && (
                                 <div className='libraryShelfEmptyMessage'>
                                     <Icon name='book' size={18} />
-                                    <span>{data.books.length ? '검색 결과가 없어요' : '아직 등록된 책이 없어요'}</span>
+                                    <span>
+                                        {data.books.length
+                                            ? '검색 결과가 없어요'
+                                            : '아직 등록된 책이 없어요'}
+                                    </span>
                                 </div>
                             )}
                         </div>

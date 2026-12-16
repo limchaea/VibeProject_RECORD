@@ -1,5 +1,9 @@
 export type ReadingStatus = 'reading' | 'finished' | 'planned';
 export type Theme = 'light' | 'dark' | 'system';
+export interface ImageCrop { x: number; y: number; width: number; height: number }
+export type ImageCrops = Record<string, ImageCrop>;
+export type DimensionField = 'coverWidthMm' | 'coverHeightMm' | 'thicknessMm';
+export type DimensionSources = Partial<Record<DimensionField, 'user' | 'yes24' | 'national-library' | 'legacy' | `edition:${string}`>>;
 export interface Book {
     id: number;
     title: string;
@@ -31,9 +35,14 @@ export interface Book {
     playlistUrl: string;
     coverUrl: string;
     sideCoverUrl: string;
+    customCoverUrl?: string;
+    customSideCoverUrl?: string;
+    coverCrops?: ImageCrops;
+    sideCoverCrops?: ImageCrops;
     coverWidthMm?: number | null;
     coverHeightMm?: number | null;
     thicknessMm?: number | null;
+    dimensionSources?: DimensionSources;
 }
 export interface Entry {
     id: number;
@@ -129,12 +138,12 @@ export const sectionLabels = {
 } as const;
 export type Section = keyof typeof sectionLabels;
 export const statusLabels: Record<ReadingStatus, string> = {
-    reading: '읽는 중',
-    finished: '완독',
-    planned: '읽을 책',
+    reading: 'Reading',
+    finished: 'Done',
+    planned: 'Wish',
 };
 export const kindLabels: Record<Entry['kind'], string> = {
-    session: '독서 세션',
-    quote: '문장',
-    thought: '생각',
+    session: 'Reading Session',
+    quote: 'Quote',
+    thought: 'Thought',
 };

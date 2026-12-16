@@ -1,5 +1,3 @@
-import { kindLabels } from '../../../types';
-
 export default function ArchiveToolbar({
     kind,
     onKindChange,
@@ -10,7 +8,7 @@ export default function ArchiveToolbar({
     return (
         <div className='archiveControlRow'>
             <div className='archiveTabs' role='group' aria-label='기록 종류'>
-                {Object.entries({ all: '전체 기록', ...kindLabels }).map(([key, label]) => (
+                {Object.entries({ all: 'All Records', session: 'Reading Sessions', quote: 'Quotes', thought: 'Thoughts' }).map(([key, label]) => (
                     <button
                         type='button'
                         key={key}

@@ -111,12 +111,12 @@
     color: #dce7e8;
     text-align: left;
 }
-.homeCoverArt.hasCoverImage {
+.homeCoverArt:has(.homeCoverImage) {
     padding: 0;
     border: 0;
     background: transparent;
 }
-.homeCoverArt.hasCoverImage::before {
+.homeCoverArt:has(.homeCoverImage)::before {
     content: none;
 }
 .homeCoverImage {

@@ -3,6 +3,8 @@ import json
 import os
 import re
 import sqlite3
+import time
+from functools import lru_cache
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
@@ -14,9 +16,11 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Path, Query
 if __package__:
     from .accounts import DB, User, user_json
+    from .book_dimensions import FIELDS, dimensions, nlk_dimensions
     from .schemas import BookInput, EntryInput, RecordInput, ThemeInput
 else:
     from accounts import DB, User, user_json
+    from book_dimensions import FIELDS, dimensions, nlk_dimensions
     from schemas import BookInput, EntryInput, RecordInput, ThemeInput
 router = APIRouter()
 RowId = Annotated[int, Path(gt=0, le=2**63 - 1)]
@@ -125,7 +129,7 @@ def request_json(url: str, headers: dict | None = None) -> dict:
 
 def yes24_item(item: dict) -> dict:
     """Normalize one YES24 result; dimensions are the physical book dimensions in mm."""
-    isbn = normalize_isbn13(item.get('isbn13') or item.get('isbn10'))
+    isbn = isbn_to_isbn13(item.get('isbn13') or item.get('isbn10'))
     intro = (item.get('contentDetail') or {}).get('bookIntroduction') or ''
     series = item.get('series') or []
     source_rating = item.get('starScore')
@@ -141,7 +145,7 @@ def yes24_item(item: dict) -> dict:
         'format': clean_api_text(item.get('itemFormat')), 'series': clean_api_text(series[0].get('seriesName')) if series else '',
         'description': clean_api_text(intro), 'coverUrl': yes24_image_url(item.get('cover')),
         'sideCoverUrl': clean_api_text(item.get('sideCover')),
-        'coverWidthMm': item.get('width'), 'coverHeightMm': item.get('length'), 'thicknessMm': item.get('height'),
+        **dimensions((item.get('width'), item.get('length'), item.get('height')) if isbn else (None, None, None), 'yes24'),
         'url': product_url(item.get('link'), isbn) if isbn else '',
     }
 
@@ -267,9 +271,21 @@ def nl_books(query: str, search_type: str = 'title', page: int = 1, page_size: i
             'totalPages':None, 'rating':None, 'format':'', 'series':'', 'description':'',
             'coverUrl':clean_api_text(pick('cover','cover_url','coverUrl','image_url')),
             'sideCoverUrl':clean_api_text(pick('sideCover','side_cover','sideCoverUrl','side_cover_url')),
-            'coverWidthMm':None, 'coverHeightMm':None, 'thicknessMm':None,
+            **nlk_dimensions(pick('BOOK_SIZE', 'book_size', 'bookSize', 'bookSizeInfo', 'size') if isbn13 else None),
             'url':''})
     return results
+
+
+def merge_dimensions(target: dict, supplement: dict) -> None:
+    sources = target.setdefault('dimensionSources', {})
+    for field in FIELDS:
+        source = (supplement.get('dimensionSources') or {}).get(field)
+        priority = {'user': 3, 'yes24': 2, 'national-library': 1, 'legacy': 0}
+        if supplement.get(field) is not None and (target.get(field) is None or
+                priority.get(source, -1) > priority.get(sources.get(field), 0)):
+            target[field] = supplement[field]
+            if source:
+                sources[field] = source
 
 
 def add_yes24_spine_images(books: list[dict], query: str) -> list[dict]:
@@ -295,6 +311,7 @@ def add_yes24_spine_images(books: list[dict], query: str) -> list[dict]:
                 book['imageFetchedAt'] = datetime.now(timezone.utc).isoformat()
                 book['coverUrl'] = match.get('coverUrl') or book.get('coverUrl', '')
                 book['sideCoverUrl'] = match.get('sideCoverUrl') or ''
+                merge_dimensions(book, match)
     return books
 
 
@@ -352,6 +369,12 @@ def search_books(q: str = Query(min_length=2, max_length=100), search_type: str 
                 for book in nl_results: book['isbn'] = isbn_to_isbn13(book.get('isbn', ''))
                 nl_results = [book for book in nl_results if book.get('isbn') == search_query]
             results = yes_results + nl_results
+            # Supplement only the exact edition, keeping YES24's available dimensions.
+            by_isbn = {isbn_to_isbn13(b.get('isbn', '')): b for b in yes_results
+                       if isbn_to_isbn13(b.get('isbn', ''))}
+            for nlk in nl_results:
+                if (match := by_isbn.get(isbn_to_isbn13(nlk.get('isbn', '')))) is not None:
+                    merge_dimensions(match, nlk)
             seen = set()
             deduped = []
             for book in results:
@@ -419,8 +442,13 @@ def book_json(row: sqlite3.Row) -> dict:
         'favorite': bool(row['favorite']), 'url': row['url'], 'playlistUrl': row['playlist_url'],
         'coverUrl': row['cover_url'],
         'sideCoverUrl': row['side_cover_url'],
+        'customCoverUrl': row['custom_cover_url'],
+        'customSideCoverUrl': row['custom_side_cover_url'],
+        'coverCrops': json.loads(row['cover_crops']),
+        'sideCoverCrops': json.loads(row['side_cover_crops']),
         'coverWidthMm': row['cover_width_mm'], 'coverHeightMm': row['cover_height_mm'],
         'thicknessMm': row['thickness_mm'],
+        'dimensionSources': dimension_sources(row),
     }
     if row['isbn'] is not None:
         result['isbn'] = row['isbn']
@@ -473,7 +501,128 @@ def book_values(data: BookInput) -> tuple:
             data.publicationDate, data.series, data.language, data.bookInfo, data.format, data.year,
             data.currentPage, data.startDate, data.endDate, data.rating, int(data.finished), int(data.collect),
             int(data.favorite), data.url, data.playlistUrl, data.coverUrl, data.sideCoverUrl,
-            data.coverWidthMm, data.coverHeightMm, data.thicknessMm)
+            data.coverWidthMm, data.coverHeightMm, data.thicknessMm, data.customCoverUrl, data.customSideCoverUrl)
+
+DIMENSION_COLUMNS = dict(zip(FIELDS, ('cover_width_mm', 'cover_height_mm', 'thickness_mm')))
+
+
+def validate_edition_dimensions(conn: sqlite3.Connection, owner: int, data: BookInput, previous=None):
+    for field, source in (data.dimensionSources or {}).items():
+        if not source.startswith('edition:'):
+            continue
+        isbn = normalize_isbn13(source.removeprefix('edition:'))
+        if not isbn or not isbn_to_isbn13(data.isbn or '') or isbn == isbn_to_isbn13(data.isbn or ''):
+            raise HTTPException(422, '서로 다른 유효 ISBN의 판본을 선택해 주세요.')
+        column = DIMENSION_COLUMNS[field]
+        value = getattr(data, field)
+        if previous and dimension_sources(previous).get(field) == source and previous[column] == value:
+            continue
+        if previous and previous[column] is not None:
+            raise HTTPException(422, '기존 규격은 다른 판본의 값으로 덮어쓸 수 없습니다.')
+        candidates = conn.execute('SELECT * FROM books WHERE owner_id = ? AND isbn IS NOT NULL', (owner,)).fetchall()
+        if not any(isbn_to_isbn13(row['isbn']) == isbn and row[column] == value and value is not None and
+                   dimension_sources(row).get(field) in ('user', 'yes24', 'national-library') for row in candidates):
+            raise HTTPException(422, '확인할 수 없는 판본 규격입니다.')
+
+
+def dimension_sources(row: sqlite3.Row) -> dict:
+    stored = json.loads(row['dimension_sources'])
+    return {field: stored.get(field, 'legacy') for field, column in DIMENSION_COLUMNS.items() if row[column] is not None}
+
+
+def save_dimension_sources(conn: sqlite3.Connection, owner: int, book_id: int, data: BookInput) -> None:
+    row = owned_book(conn, owner, book_id)
+    sources = dimension_sources(row) if data.dimensionSources is None else {
+        field: data.dimensionSources.get(field, 'legacy')
+        for field, column in DIMENSION_COLUMNS.items() if row[column] is not None}
+    conn.execute('UPDATE books SET dimension_sources = ? WHERE owner_id = ? AND id = ?',
+                 (json.dumps(sources), owner, book_id))
+
+
+@lru_cache(maxsize=256)
+def lookup_public_dimensions(isbn: str, bucket: int, use_yes: bool, use_nlk: bool) -> dict:
+    result = {}
+    if use_yes:
+        try:
+            match = yes24_book_by_isbn(isbn)
+            if match and isbn_to_isbn13(match.get('isbn', '')) == isbn:
+                merge_dimensions(result, match)
+        except (HTTPError, URLError, OSError, ValueError, ElementTree.ParseError):
+            pass
+    if use_nlk and any(result.get(field) is None for field in FIELDS):
+        try:
+            for match in nl_books(isbn, 'isbn'):
+                if isbn_to_isbn13(match.get('isbn', '')) == isbn:
+                    merge_dimensions(result, match)
+                    break
+        except (HTTPError, URLError, OSError, ValueError, ElementTree.ParseError):
+            pass
+    return result
+
+
+@router.post('/books/dimensions/backfill')
+def backfill_dimensions(conn: DB, user: User, after: int = 0):
+    if after < 0:
+        raise HTTPException(422, '잘못된 조회 위치입니다.')
+    owner = user['id']
+    rows = conn.execute('''SELECT * FROM books WHERE owner_id = ? AND id > ? AND isbn IS NOT NULL
+        AND (cover_width_mm IS NULL OR cover_height_mm IS NULL OR thickness_mm IS NULL)
+        ORDER BY id LIMIT 26''', (owner, after)).fetchall()
+    batch = rows[:25]
+    cache = {}
+    public = {}
+    for saved in conn.execute('SELECT * FROM books WHERE owner_id = ? AND isbn IS NOT NULL', (owner,)):
+        isbn = isbn_to_isbn13(saved['isbn'])
+        if not isbn:
+            continue
+        sources = dimension_sources(saved)
+        reusable = {'dimensionSources': {k: v for k, v in sources.items() if v in ('yes24', 'national-library')}}
+        reusable.update({field: saved[column] for field, column in DIMENSION_COLUMNS.items() if field in reusable['dimensionSources']})
+        merge_dimensions(public.setdefault(isbn, {}), reusable)
+    updated = 0
+    for row in batch:
+        isbn = isbn_to_isbn13(row['isbn'])
+        if not isbn:
+            continue
+        if isbn not in cache:
+            known = public.get(isbn, {}).copy()
+            if any(known.get(field) is None for field in FIELDS):
+                fetched = lookup_public_dimensions(isbn, int(time.time() // 900),
+                    bool(os.getenv('YES24_API_KEY', '').strip()), bool(os.getenv('NLK_OPENAPI_KEY', '').strip()))
+                # Do not mutate the cached response's source map.
+                known['dimensionSources'] = dict(known.get('dimensionSources', {}))
+                merge_dimensions(known, fetched)
+            cache[isbn] = known
+        found = cache[isbn]
+        with conn:
+            conn.execute('BEGIN IMMEDIATE')
+            current = owned_book(conn, owner, row['id'])
+            if isbn_to_isbn13(current['isbn']) != isbn:
+                continue
+            sources = dimension_sources(current)
+            changes = {field: found[field] for field, column in DIMENSION_COLUMNS.items()
+                       if current[column] is None and found.get(field) is not None}
+            if not changes:
+                continue
+            for field, value in changes.items():
+                sources[field] = found.get('dimensionSources', {}).get(field, 'legacy')
+                conn.execute(f'UPDATE books SET {DIMENSION_COLUMNS[field]} = ? WHERE owner_id = ? AND id = ?',
+                             (value, owner, row['id']))
+            conn.execute('UPDATE books SET dimension_sources = ? WHERE owner_id = ? AND id = ?',
+                         (json.dumps(sources), owner, row['id']))
+            updated += 1
+    return {'updated': updated, 'next': batch[-1]['id'] if len(rows) > 25 else None}
+
+def save_image_crops(conn: sqlite3.Connection, owner: int, book_id: int, data: BookInput) -> None:
+    row = owned_book(conn, owner, book_id)
+    for column, crops, urls in (
+        ('cover_crops', data.coverCrops, (row['cover_url'], row['custom_cover_url'])),
+        ('side_cover_crops', data.sideCoverCrops, (row['side_cover_url'], row['custom_side_cover_url'])),
+    ):
+        current = json.loads(row[column]) if crops is None else {url: crop.model_dump() for url, crop in crops.items()}
+        current = {url: crop for url, crop in current.items() if url and url in urls}
+        conn.execute(f'UPDATE books SET {column} = ? WHERE owner_id = ? AND id = ?',
+                     (json.dumps(current), owner, book_id))
 def entry_values(data: EntryInput) -> tuple:
     return (data.bookId, data.kind, data.date, data.text, data.page, data.place,
             data.weather, data.music, data.mood)
@@ -484,20 +633,24 @@ def check_page(page: int | None, total_pages: int) -> None:
 def create_book(data: BookInput, conn: DB, user: User):
     owner = user['id']
     with conn:
+        validate_edition_dimensions(conn, owner, data)
         cursor = conn.execute('''INSERT INTO books
             (owner_id, title, author, publisher, category, genre, status, total_pages, description, color, design, isbn,
              translator, publication_date, series, language, book_info, format, year, current_page, start_date, end_date,
              rating, finished, collect, favorite, url, playlist_url, cover_url, side_cover_url,
-             cover_width_mm, cover_height_mm, thickness_mm)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''',
+             cover_width_mm, cover_height_mm, thickness_mm, custom_cover_url, custom_side_cover_url)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE(?, ''), COALESCE(?, ''))''',
             (owner, *book_values(data)))
+        save_image_crops(conn, owner, cursor.lastrowid, data)
+        save_dimension_sources(conn, owner, cursor.lastrowid, data)
         return book_json(owned_book(conn, owner, cursor.lastrowid))
 @router.put('/books/{id}')
 def update_book(id: RowId, data: BookInput, conn: DB, user: User):
     owner = user['id']
     with conn:
         conn.execute('BEGIN IMMEDIATE')
-        owned_book(conn, owner, id)
+        previous = owned_book(conn, owner, id)
+        validate_edition_dimensions(conn, owner, data, previous)
         maximum = conn.execute('SELECT max(page) FROM entries WHERE owner_id = ? AND book_id = ?', (owner, id)).fetchone()[0]
         check_page(maximum, data.totalPages)
         check_page(data.currentPage, data.totalPages)
@@ -505,8 +658,12 @@ def update_book(id: RowId, data: BookInput, conn: DB, user: User):
             total_pages = ?, description = ?, color = ?, design = ?, isbn = ?, translator = ?, publication_date = ?,
             series = ?, language = ?, book_info = ?, format = ?, year = ?, current_page = ?, start_date = ?, end_date = ?,
             rating = ?, finished = ?, collect = ?, favorite = ?, url = ?, playlist_url = ?, cover_url = ?, side_cover_url = ?,
-            cover_width_mm = ?, cover_height_mm = ?, thickness_mm = ? WHERE owner_id = ? AND id = ?''',
+            cover_width_mm = ?, cover_height_mm = ?, thickness_mm = ?,
+            custom_cover_url = COALESCE(?, custom_cover_url), custom_side_cover_url = COALESCE(?, custom_side_cover_url)
+            WHERE owner_id = ? AND id = ?''',
             (*book_values(data), owner, id))
+        save_image_crops(conn, owner, id, data)
+        save_dimension_sources(conn, owner, id, data)
         return book_json(owned_book(conn, owner, id))
 @router.delete('/books/{id}')
 def delete_book(id: RowId, conn: DB, user: User):

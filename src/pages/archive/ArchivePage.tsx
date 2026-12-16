@@ -36,7 +36,7 @@ export default function Archive({
                             onDialog(data.books.length ? { type: 'entry' } : { type: 'bookForm' })
                         }>
                         <Icon name='plus' size={16} />
-                        기록 추가
+                        Add Record
                     </button>
                 </div>
                 <p>책과 함께한 순간을 시간의 흐름에 따라 다시 읽어요.</p>
@@ -68,7 +68,7 @@ export default function Archive({
                         <Icon name='note' size={25} />
                         <h3>
                             {kind === 'all'
-                                ? '아직 남겨진 기록이 없어요.'
+                                ? '아직 남긴 기록이 없어요.'
                                 : '선택한 종류의 기록이 없어요.'}
                         </h3>
                         <p>

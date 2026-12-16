@@ -351,6 +351,121 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 14px;
 }
+.imageUrlField {
+    display: grid;
+    align-content: start;
+    gap: 8px;
+    min-width: 0;
+}
+.imageUrlPreview {
+    display: grid;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    place-items: center;
+    height: 120px;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: var(--color-muted);
+}
+.imageUrlPreview img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+.croppedImage {
+    position: relative;
+    display: block;
+    overflow: hidden;
+    width: min(var(--crop-width), 100%);
+    min-width: 0;
+    flex: none;
+}
+.croppedImage > img,
+.imageUrlPreview .croppedImage > img {
+    position: absolute;
+    display: block;
+    max-width: none;
+    max-height: none;
+    object-fit: fill;
+}
+.imageUrlPreview .croppedImage,
+.cropResult .croppedImage {
+    width: min(100%, calc(120px * var(--crop-ratio)));
+}
+.modalBookCoverFrame > .croppedImage {
+    width: min(100%, 24rem, calc(34rem * var(--crop-ratio)));
+    filter: drop-shadow(0 8px 14px rgb(20 35 45 / 22%));
+}
+.croppedImage.bookSpineApiImage { width: 100%; height: auto; }
+.croppedImage.homeCoverImage { position: absolute; inset: 0; width: 100%; height: auto; margin: auto; }
+.croppedImage.bookCoverCardImage { height: auto; width: min(100%, calc(clamp(90px, 9cqi, 180px) * var(--crop-ratio))); }
+.bookRecapCover .croppedImage { height: 100%; width: auto; }
+.bookRecapCover .croppedImage > img { object-fit: fill; filter: none; }
+.imageCropDialog {
+    width: min(640px, calc(100vw - 32px));
+    max-height: calc(100dvh - 32px);
+    overflow: auto;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius, 12px);
+    background: var(--panel-bg, var(--color-bg));
+    color: var(--color-text);
+}
+.imageCropDialog::backdrop { background: #172b3b80; }
+.imageCropDialog h2 { margin: 0 0 12px; }
+.cropStageWrap, .cropResult > div { display: flex; justify-content: center; overflow: hidden; }
+.cropStage { position: relative; display: inline-block; line-height: 0; touch-action: none; overflow: hidden; }
+.cropStage > img { display: block; max-width: 100%; max-height: 42vh; width: auto; height: auto; user-select: none; }
+.cropSelection { position: absolute; border: 2px solid white; box-shadow: 0 0 0 9999px #0008; cursor: move; }
+.cropHandle { position: absolute; width: 14px; height: 14px; background: white; border: 1px solid #345; }
+.cropHandle.nw { left: 0; top: 0; cursor: nwse-resize; }
+.cropHandle.ne { right: 0; top: 0; cursor: nesw-resize; }
+.cropHandle.sw { left: 0; bottom: 0; cursor: nesw-resize; }
+.cropHandle.se { right: 0; bottom: 0; cursor: nwse-resize; }
+.cropResult { display: grid; gap: 8px; margin: 12px 0; }
+.editionDimensions { display: grid; gap: 8px; grid-column: 1 / -1; min-width: 0; }
+.editionDimensions p { margin: 0; overflow-wrap: anywhere; }
+.editionDimensions label { display: flex; gap: 8px; align-items: center; }
+.physicalCoverFrame {
+    position: relative; display: grid; place-items: center; overflow: hidden;
+    container-type: size; min-width: 0;
+}
+.modalBookCoverFrame > .physicalCoverFrame {
+    width: min(100%, 24rem, calc(34rem * var(--physical-ratio)));
+    filter: drop-shadow(0 8px 14px rgb(20 35 45 / 22%));
+}
+.previewPhysicalFrame { width: min(100%, calc(120px * var(--physical-ratio))); }
+.previewImageFrame { display: grid; place-items: center; width: 100%; height: 100%; min-height: 0; }
+.physicalCoverFrame > img, .previewImageFrame > img { width: 100%; height: 100%; object-fit: contain; min-height: 0; }
+.physicalCoverFrame > .croppedImage {
+    width: min(100cqw, calc(100cqh * var(--crop-ratio))); height: auto;
+}
+.imageUrlActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.imageUrlField label {
+    display: grid;
+    gap: 4px;
+}
+.imageUrlField input {
+    min-width: 0;
+    width: 100%;
+    padding: 9px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: inherit;
+    font: inherit;
+}
 .modalField {
     min-width: 0;
     display: grid;
@@ -962,6 +1077,9 @@
     color: var(--color-text, #263746);
     box-shadow: 0 6px 18px #0002;
     font-family: inherit;
+    font-size: 1.2rem;
+    line-height: 1.4;
+    max-width: calc(100vw - 16px);
 }
 .recordDropdownMenu button {
     display: block;
@@ -973,6 +1091,9 @@
     color: inherit;
     text-align: left;
     font: inherit;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
     cursor: pointer;
 }
 .recordDropdownMenu button:is(:hover, .is-active, [aria-selected='true']) {

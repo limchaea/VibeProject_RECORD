@@ -39,7 +39,14 @@
 }
 .recordsFilters .selectWrap {
     max-width: 100%;
+    box-sizing: border-box;
 }
+.recordsFilters .recordsBookFilter { width: 180px; flex: 0 0 180px; }
+.recordsFilters .recordsDateFilter { width: 124px; flex: 0 0 124px; }
+.recordsFilters .recordSelect { flex: 1; }
+.recordsFilters .recordSelectTrigger,
+.recordDropdownMenu[id^='records-book-menu-'],
+.recordDropdownMenu[id^='records-date-menu-'] { font-size: 12px; }
 .recordsFilters select {
     min-width: 0;
 }

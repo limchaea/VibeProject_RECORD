@@ -14,12 +14,17 @@ import type {
     Word,
     ReadingTracker,
     BookComment,
+    DimensionField,
+    DimensionSources,
 } from '../types';
 import { controlIssues, Field, formValues, FormActions, TextField } from './shared';
 import type { ActionProps, Deletion } from './shared';
 import { api } from '../lib/api';
-import { highResolutionBookImage } from '../lib/bookImages';
+import { checkImageUrl, highResolutionBookImage, validImageUrl } from '../lib/bookImages';
+import { BookCoverImage } from '../components/BookCoverImage';
+import { ImageUrlField } from './ImageUrlField';
 import { ClassificationSelect } from './ClassificationSelect';
+import { editionCandidates, editionIsbn, dimensionFields, estimatedDimensions } from '../lib/bookDimensions';
 
 const categoryOptions = ['소설', '에세이', '논픽션', '시', '희곡', '만화', '기타'];
 const genreOptions = ['로맨스', '판타지', 'SF', '미스터리', '추리', '스릴러', '공포', '모험', '성장', '드라마', '역사', '철학', '심리', '과학', '인문', '사회', '경제', '자기계발', '기타'];
@@ -53,6 +58,7 @@ type ApiBookResult = {
     coverWidthMm: number | null;
     coverHeightMm: number | null;
     thicknessMm: number | null;
+    dimensionSources?: DimensionSources;
     url: string;
 };
 
@@ -315,16 +321,9 @@ export function BookDetail({
                     <div
                         className='modalBookStamp modalBookCoverFrame'
                         aria-hidden='true'>
-                        {book.coverUrl.startsWith('https://') ? (
-                            <img
-                                src={highResolutionBookImage(book.coverUrl)}
-                                alt=''
-                                loading='lazy'
-                                referrerPolicy='no-referrer'
-                            />
-                        ) : (
-                            <Icon name='book' size={25} />
-                        )}
+                        <BookCoverImage book={book} alt='' loading='lazy' referrerPolicy='no-referrer'
+                            physicalRatio={book.coverWidthMm && book.coverHeightMm ? book.coverWidthMm / book.coverHeightMm : undefined}
+                            fallback={<Icon name='book' size={25} />} />
                     </div>
                 </div>
                 <div className='modalBookDetails'>
@@ -352,7 +351,7 @@ export function BookDetail({
                         <div className='modalBookLogMeta'>
                             <div>
                                 <span>Format</span>
-                                <strong>{readingFormat(book.format) || ''}</strong>
+                                <strong>{({ 'Physical Book': '종이책', 'E-book': '전자책', Audiobook: '오디오북' } as Record<string, string>)[readingFormat(book.format)] ?? ''}</strong>
                             </div>
                             <div>
                                 <span>Reading Year</span>
@@ -415,8 +414,8 @@ export function BookDetail({
                     <button className='modalButton modalPrimary' type='button' onClick={addRecord}>
                         <Icon name='plus' size={16} />{' '}
                         {journalView === 'all'
-                            ? '기록 추가'
-                            : `${({ session: '독서 세션', sentence: '문장', thought: '생각', comment: '코멘트', word: '단어' } as Record<View, string>)[journalView]} 추가`}
+                            ? 'Add Record'
+                            : `Add ${({ session: 'Reading Session', sentence: 'Quote', thought: 'Thought', comment: 'Comment', word: 'Word' } as Record<View, string>)[journalView]}`}
                     </button>
                 </div>
                 <div className='modalSegments' role='group' aria-label='책별 기록 보기'>
@@ -430,12 +429,12 @@ export function BookDetail({
                                 {
                                     (
                                         {
-                                            all: '전체',
-                                            session: '독서 세션',
-                                            sentence: '문장',
-                                            thought: '생각',
-                                            comment: '코멘트',
-                                            word: '단어',
+                                            all: 'All Records',
+                                            session: 'Reading Sessions',
+                                            sentence: 'Quotes',
+                                            thought: 'Thoughts',
+                                            comment: 'Comments',
+                                            word: 'Words',
                                         } as Record<View, string>
                                     )[v]
                                 }
@@ -445,7 +444,7 @@ export function BookDetail({
                     )}
                 </div>
                 {counts[journalView] === 0 && (
-                    <p className='modalEmpty'>아직 해당하는 기록이 없어요.</p>
+                    <p className='modalEmpty'>아직 남긴 기록이 없어요.</p>
                 )}
                 {show('session') &&
                     (sessions.length > 0 || bookTrackers.some((x) => !x.legacyEntryId)) && (
@@ -455,7 +454,7 @@ export function BookDetail({
                                 .map((item) => (
                                     <li className='modalJournalItem' key={`tracker-${item.id}`}>
                                         <div className='modalJournalMeta'>
-                                            <span className='modalBadge'>독서 세션</span>
+                                            <span className='modalBadge'>Reading Session</span>
                                             <time dateTime={item.date}>
                                                 {item.date.replace(/-/g, '.')}
                                             </time>
@@ -471,7 +470,7 @@ export function BookDetail({
                                                         id: item.id,
                                                     })
                                                 }>
-                                                편집
+                                                Edit
                                             </button>
                                         </div>
                                         {item.title && <strong>{item.title}</strong>}
@@ -490,7 +489,7 @@ export function BookDetail({
                             {sessions.map((entry) => (
                                 <li className='modalJournalItem' key={`entry-${entry.id}`}>
                                     <div className='modalJournalMeta'>
-                                        <span className='modalBadge'>독서 세션</span>
+                                        <span className='modalBadge'>Reading Session</span>
                                         <time dateTime={entry.date}>
                                             {entry.date.replace(/-/g, '.')}
                                         </time>
@@ -505,7 +504,7 @@ export function BookDetail({
                                                     bookId: book.id,
                                                 })
                                             }>
-                                            편집
+                                            Edit
                                         </button>
                                     </div>
                                     {entry.text && <p className='modalProse'>{entry.text}</p>}
@@ -518,7 +517,7 @@ export function BookDetail({
                         {bookSentences.map((sentence) => (
                             <li className='modalJournalItem' key={`sentence-${sentence.id}`}>
                                 <div className='modalJournalMeta'>
-                                    <span className='modalBadge'>문장</span>
+                                    <span className='modalBadge'>Quote</span>
                                     {sentence.page != null && <span>{sentence.page}쪽</span>}
                                     <time dateTime={sentence.createdAt}>
                                         {sentence.createdAt.slice(0, 10).replace(/-/g, '.')}
@@ -534,7 +533,7 @@ export function BookDetail({
                                                 id: sentence.id,
                                             })
                                         }>
-                                        편집
+                                        Edit
                                     </button>
                                 </div>
                                 <blockquote className='modalProse modalQuote'>
@@ -548,7 +547,7 @@ export function BookDetail({
                         {legacySentences.map((entry) => (
                             <li className='modalJournalItem' key={`quote-${entry.id}`}>
                                 <div className='modalJournalMeta'>
-                                    <span className='modalBadge'>문장</span>
+                                    <span className='modalBadge'>Quote</span>
                                     <time dateTime={entry.date}>
                                         {entry.date.replace(/-/g, '.')}
                                     </time>
@@ -563,7 +562,7 @@ export function BookDetail({
                                                 bookId: book.id,
                                             })
                                         }>
-                                        편집
+                                        Edit
                                     </button>
                                 </div>
                                 <blockquote className='modalProse modalQuote'>
@@ -591,7 +590,7 @@ export function BookDetail({
                                                 id: item.id,
                                             })
                                         }>
-                                        편집
+                                        Edit
                                     </button>
                                 </li>
                             ))}
@@ -611,7 +610,7 @@ export function BookDetail({
                                                 bookId: book.id,
                                             })
                                         }>
-                                        편집
+                                        Edit
                                     </button>
                                 </div>
                                 <p className='modalProse'>{entry.text}</p>
@@ -634,7 +633,7 @@ export function BookDetail({
                                         id: item.id,
                                     })
                                 }>
-                                편집
+                                Edit
                             </button>
                         </article>
                     ))}
@@ -656,7 +655,7 @@ export function BookDetail({
                                                 id: item.id,
                                             })
                                         }>
-                                        편집
+                                        Edit
                                     </button>
                                 </div>
                                 {item.meaning && <p className='modalProse'>{item.meaning}</p>}
@@ -677,7 +676,7 @@ export function BookDetail({
                         className='modalButton'
                         type='button'
                         onClick={() => navigate({ type: 'bookForm', id: book.id })}>
-                        책 정보 편집
+                        Edit
                     </button>
                 </div>
             </section>
@@ -922,7 +921,7 @@ export function BookRecordEditor({
                 )}
                 <FormActions
                     busy={busy}
-                    submit={record ? 'Save Changes' : 'Add Record'}
+                    submit={record ? 'Save' : 'Add Record'}
                     cancel={() => navigate(back)}
                     cancelLabel='Cancel'
                     remove={
@@ -964,7 +963,48 @@ export function BookEditor({
     const publicationYearOnly = useRef(/^\d{4}$/.test(book?.publicationDate ?? '') ? book!.publicationDate : '');
     const [searchedCover, setSearchedCover] = useState<string | undefined>();
     const [searchedSideCover, setSearchedSideCover] = useState<string | undefined>();
-    const [searchedDimensions, setSearchedDimensions] = useState<Pick<ApiBookResult, 'coverWidthMm' | 'coverHeightMm' | 'thicknessMm'> | null>(null);
+    const [customCover, setCustomCover] = useState(book?.customCoverUrl ?? '');
+    const [customSpine, setCustomSpine] = useState(book?.customSideCoverUrl ?? '');
+    const [coverCrops, setCoverCrops] = useState(book?.coverCrops ?? {});
+    const [sideCoverCrops, setSideCoverCrops] = useState(book?.sideCoverCrops ?? {});
+    function changeCrop(setter: typeof setCoverCrops, url: string, crop?: import('../types').ImageCrop) {
+        setter(previous => {
+            const next = { ...previous };
+            if (crop) next[url] = crop;
+            else delete next[url];
+            return next;
+        });
+    }
+    const [dimensions, setDimensions] = useState<Record<DimensionField, number | null>>({
+        coverWidthMm: book?.coverWidthMm ?? null, coverHeightMm: book?.coverHeightMm ?? null, thicknessMm: book?.thicknessMm ?? null,
+    });
+    const [dimensionSources, setDimensionSources] = useState<DimensionSources>(book?.dimensionSources ?? {});
+    const [guidePages, setGuidePages] = useState(book?.totalPages ?? 0);
+    const [editionId, setEditionId] = useState('');
+    const [confirmedFields, setConfirmedFields] = useState<DimensionField[]>([]);
+    const candidates = book ? editionCandidates({ ...book, ...dimensions }, books) : [];
+    const candidate = candidates.find(b => String(b.id) === editionId);
+    function guide(spine: boolean) {
+        const estimate = estimatedDimensions({ totalPages: guidePages });
+        const numerator: DimensionField = spine ? 'thicknessMm' : 'coverWidthMm';
+        const denominator: DimensionField = 'coverHeightMm';
+        const uncertain = (field: DimensionField) => !dimensions[field] || !dimensionSources[field] || dimensionSources[field] === 'legacy';
+        return { cropRatio: (dimensions[numerator] ?? estimate[numerator]) / (dimensions[denominator] ?? estimate[denominator]),
+            estimated: uncertain(numerator) || uncertain(denominator) };
+    }
+    function applyEditionDimensions() {
+        if (!candidate) return;
+        const isbn = editionIsbn(candidate.isbn);
+        const fields = confirmedFields.filter(f => dimensions[f] == null && candidate[f] != null &&
+            ['user', 'yes24', 'national-library'].includes(candidate.dimensionSources?.[f] ?? ''));
+        setDimensions(old => ({ ...old, ...Object.fromEntries(fields.map(f => [f, candidate[f]])) }));
+        setDimensionSources(old => ({ ...old, ...Object.fromEntries(fields.map(f => [f, `edition:${isbn}`])) }));
+        setEditionId(''); setConfirmedFields([]);
+    }
+    function changeDimension(field: DimensionField, value: string) {
+        setDimensions(old => ({ ...old, [field]: value ? Number(value) : null }));
+        setDimensionSources(old => ({ ...old, [field]: 'user' }));
+    }
     const [rating, setRating] = useState(book?.rating ?? 0);
     const [category, setCategory] = useState(book?.category ?? '');
     const [genre, setGenre] = useState(book?.genre ?? '');
@@ -984,6 +1024,7 @@ export function BookEditor({
     }
     async function applySearchResult(searchResult: ApiBookResult) {
         const result = searchResult;
+        setGuidePages(result.totalPages ?? 0);
         publicationYearOnly.current = /^\d{4}$/.test(result.publicationDate) ? result.publicationDate : '';
         const values: Record<string, string> = {
             title: result.title,
@@ -1017,9 +1058,18 @@ export function BookEditor({
         }
         setSearchedCover(result.coverUrl || '');
         setSearchedSideCover(result.sideCoverUrl || '');
-        setSearchedDimensions({ coverWidthMm: result.coverWidthMm, coverHeightMm: result.coverHeightMm, thicknessMm: result.thicknessMm });
+        const fields: DimensionField[] = ['coverWidthMm', 'coverHeightMm', 'thicknessMm'];
+        setDimensions(old => Object.fromEntries(fields.map(field => [field,
+            dimensionSources[field] === 'user' || (book && old[field] != null) ? old[field] : result[field] ?? null,
+        ])) as Record<DimensionField, number | null>);
+        setDimensionSources(old => {
+            const next = { ...old };
+            for (const field of fields) if (old[field] !== 'user' && !(book && dimensions[field] != null) && result[field] != null)
+                next[field] = result.dimensionSources?.[field] ?? 'legacy';
+            return next;
+        });
     }
-    function submit(event: FormEvent<HTMLFormElement>) {
+    async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const read = formValues(event.currentTarget);
         const errors = controlIssues(event.currentTarget);
@@ -1078,10 +1128,22 @@ export function BookEditor({
             playlistUrl: read('playlistUrl').trim(),
             coverUrl: searchedCover ?? book?.coverUrl ?? '',
             sideCoverUrl: searchedSideCover ?? book?.sideCoverUrl ?? '',
-            coverWidthMm: searchedDimensions?.coverWidthMm ?? book?.coverWidthMm ?? null,
-            coverHeightMm: searchedDimensions?.coverHeightMm ?? book?.coverHeightMm ?? null,
-            thicknessMm: searchedDimensions?.thicknessMm ?? book?.thicknessMm ?? null,
+            customCoverUrl: customCover.trim(),
+            customSideCoverUrl: customSpine.trim(),
+            coverCrops,
+            sideCoverCrops,
+            ...dimensions,
+            dimensionSources,
         };
+        const imageErrors: Record<string, string> = {};
+        for (const [key, url, previous, spine] of [
+            ['customCoverUrl', body.customCoverUrl, book?.customCoverUrl ?? '', false],
+            ['customSideCoverUrl', body.customSideCoverUrl, book?.customSideCoverUrl ?? '', false],
+        ] as const) {
+            if (url && url !== previous && (!validImageUrl(url) || !(await checkImageUrl(url, spine))))
+                imageErrors[key] = '이미지 URL과 이미지 형식을 확인해 주세요.';
+        }
+        if (Object.keys(imageErrors).length) { fail({ ...imageErrors, _form: Object.values(imageErrors).join(' ') }); return; }
         void mutate(book ? 'PUT' : 'POST', book ? `books/${book.id}` : 'books', body, (result) => {
             const id = book?.id ?? result.id;
             return id ? { type: 'book', id } : null;
@@ -1132,6 +1194,16 @@ export function BookEditor({
                     hidden={editorTab !== 'info'}
                     className='modalEditorSection'>
                     <div className='modalGrid'>
+                        <ImageUrlField label='Book Cover' value={customCover} onChange={setCustomCover}
+                            {...guide(false)}
+                            physicalRatio={dimensions.coverWidthMm && dimensions.coverHeightMm ? dimensions.coverWidthMm / dimensions.coverHeightMm : undefined}
+                            crops={coverCrops} onCropChange={(url, crop) => changeCrop(setCoverCrops, url, crop)}
+                            original={searchedCover ?? book?.coverUrl ?? ''} />
+                        <ImageUrlField label='Book Spine' value={customSpine} onChange={setCustomSpine} spine
+                            {...guide(true)}
+                            physicalRatio={dimensions.thicknessMm && dimensions.coverHeightMm ? dimensions.thicknessMm / dimensions.coverHeightMm : undefined}
+                            crops={sideCoverCrops} onCropChange={(url, crop) => changeCrop(setSideCoverCrops, url, crop)}
+                            original={searchedSideCover ?? book?.sideCoverUrl ?? ''} />
                         <TextField
                             label='Author'
                             name='author'
@@ -1188,10 +1260,39 @@ export function BookEditor({
                             min={0}
                             max={100000}
                             step={1}
-                            onChange={refreshProgress}
+                            onChange={e => { refreshProgress(); setGuidePages(Number(e.target.value) || 0); }}
                             defaultValue={book?.totalPages || undefined}
                             placeholder='Leave blank if unknown'
                         />
+                        {([['coverWidthMm', 'Width (mm)', 1000], ['coverHeightMm', 'Height (mm)', 2000],
+                            ['thicknessMm', 'Thickness (mm)', 300]] as const).map(([field, label, max]) =>
+                            <TextField key={field} label={label} name={field} issues={issues} type='number'
+                                min={1} max={max} step={1} value={dimensions[field] ?? ''}
+                                onChange={e => changeDimension(field, e.target.value)} />)}
+                        {book && candidates.length > 0 && <div className='editionDimensions'>
+                            <strong>다른 판본의 규격 보완</strong>
+                            <p>판형과 제본을 확인한 항목만 선택하세요. 기존 값은 덮어쓰지 않습니다.</p>
+                            <RecordSelect aria-label='비교할 판본' value={editionId} onChange={e => {
+                                setEditionId(e.target.value); setConfirmedFields([]);
+                            }}>
+                                <option value=''>판본 선택</option>
+                                {candidates.map(b => <option key={b.id} value={b.id}>{b.title} · {b.isbn}</option>)}
+                            </RecordSelect>
+                            {candidate && <>
+                                <p>{candidate.author} · {candidate.translator} · {candidate.publisher} · {candidate.totalPages} pages</p>
+                                <details><summary>판본 및 제본 설명 비교</summary>
+                                    <p>{book.title} · {book.bookInfo} · {book.description}</p>
+                                    <p>{candidate.title} · {candidate.bookInfo} · {candidate.description}</p>
+                                </details>
+                                {dimensionFields.filter(f => dimensions[f] == null && candidate[f] != null &&
+                                    ['user', 'yes24', 'national-library'].includes(candidate.dimensionSources?.[f] ?? '')).map(f =>
+                                    <label key={f}><input type='checkbox' checked={confirmedFields.includes(f)} onChange={e =>
+                                        setConfirmedFields(old => e.target.checked ? [...old, f] : old.filter(x => x !== f))} />
+                                        {f === 'coverWidthMm' ? 'Width' : f === 'coverHeightMm' ? 'Height' : 'Thickness'} {candidate[f]} mm 동일 확인
+                                    </label>)}
+                                <button type='button' className='modalButton' disabled={!confirmedFields.length} onClick={applyEditionDimensions}>선택 규격 적용</button>
+                            </>}
+                        </div>}
                         <input type='hidden' name='isbn' defaultValue={book?.isbn ?? ''} />
                         <TextField
                             label='URL'
@@ -1218,9 +1319,9 @@ export function BookEditor({
                                         {...props}
                                         aria-label='Status'
                                         defaultValue={book?.status ?? 'planned'}>
-                                        <option value='planned'>Want to Read</option>
+                                        <option value='planned'>Wish</option>
                                         <option value='reading'>Reading</option>
-                                        <option value='finished'>Finished</option>
+                                        <option value='finished'>Done</option>
                                     </RecordSelect>
                                 )}
                             </Field>
@@ -1231,9 +1332,9 @@ export function BookEditor({
                                 {(props) => (
                                     <RecordSelect {...props} defaultValue={readingFormat(book?.format)}>
                                         <option value=''>Not set</option>
-                                        <option value='Physical Book'>Physical Book</option>
-                                        <option value='E-book'>E-book</option>
-                                        <option value='Audiobook'>Audiobook</option>
+                                        <option value='Physical Book'>종이책</option>
+                                        <option value='E-book'>전자책</option>
+                                        <option value='Audiobook'>오디오북</option>
                                     </RecordSelect>
                                 )}
                             </Field>
@@ -1320,7 +1421,7 @@ export function BookEditor({
                             </div>
                         </div>
                         <label className='modalPropertyRow'>
-                            <span>Finished</span>
+                            <span>Done</span>
                             <input
                                 type='checkbox'
                                 name='finished'
@@ -1374,7 +1475,7 @@ export function BookEditor({
                 </section>
                 <FormActions
                     busy={busy}
-                    submit={book ? '변경 저장' : '책 추가'}
+                    submit={book ? 'Save' : 'Add Book'}
                     cancel={() => navigate(book ? { type: 'book', id: book.id } : null)}
                     remove={book && { label: '책 삭제', run: () => remove(bookDeletion(book)) }}
                 />
@@ -1634,7 +1735,7 @@ export function EntryEditor({
                 </div>
                 <FormActions
                     busy={busy}
-                    submit={entry ? 'Save Changes' : 'Add Record'}
+                    submit={entry ? 'Save' : 'Add Record'}
                     cancel={() => navigate(back)}
                     cancelLabel='Cancel'
                     remove={
