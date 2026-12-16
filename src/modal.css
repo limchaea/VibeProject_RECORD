@@ -33,7 +33,7 @@
     width: min(calc(100% - 36px), 460px);
 }
 .workspaceModalBookDetail {
-    width: min(calc(100% - 40px), 1040px);
+    width: min(calc(100% - 40px), 960px);
 }
 .workspaceModal::backdrop {
     background: #0b14297a;
@@ -89,6 +89,7 @@
     font-size: 0.68rem;
     font-weight: 750;
     letter-spacing: 0.12em;
+    padding: 16px 0 10px 0;
 }
 .modalClose,
 .modalButton {
@@ -97,7 +98,7 @@
     align-items: center;
     gap: 5px;
     min-height: 38px;
-    padding: 7px 13px;
+    padding: 7px 5px;
     border: 1px solid var(--color-border, #dbe2ea);
     border-radius: 8px;
     background: transparent;
@@ -205,6 +206,12 @@
 .modalEditorTabs {
     margin-block: 2px 4px;
 }
+.modalEditorTabs button[aria-selected='true'] {
+    background: var(--color-primary, #0c455c);
+    border-color: var(--color-primary, #0c455c);
+    color: var(--color-bg, #fff);
+    box-shadow: 0 2px 6px color-mix(in srgb, var(--color-primary, #0c455c) 22%, transparent);
+}
 .modalEditorHeading {
     margin: 0;
     color: var(--color-text, #263746);
@@ -243,7 +250,8 @@
     border: 0;
 }
 .modalPropertyRow .modalField :is(input, select) {
-    width: min(100%, 360px);
+    width: 100%;
+    max-width: 100%;
     min-height: 42px;
     padding: 9px 10px;
     background: var(--color-bg, #f2f5f8);
@@ -350,7 +358,7 @@
     align-content: start;
 }
 .modalField label {
-    font-size: 0.8rem;
+    font-size: 1rem;
     font-weight: 700;
 }
 .modalField :is(input, textarea, select) {
@@ -512,11 +520,42 @@
     padding-bottom: 0;
     margin-bottom: 0;
 }
+.modalBookTitleRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+}
 .modalBookIdentity h3 {
     margin: 8px 0 4px;
     font-size: clamp(1.3rem, 2.4vw, 2rem);
     line-height: 1.3;
     overflow-wrap: anywhere;
+}
+.modalBookStatusBadge {
+    display: inline-flex;
+    align-items: center;
+    flex: 0 0 auto;
+    margin-bottom: 4px;
+    padding: 3px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 999px;
+    color: var(--color-primary);
+    background: color-mix(in srgb, var(--color-accent) 12%, var(--color-surface));
+    font-size: 1rem;
+    font-weight: 650;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+.modalBookStatusBadge[data-status='reading'] {
+    background: color-mix(in srgb, var(--color-accent) 13%, var(--color-surface));
+}
+.modalBookStatusBadge[data-status='finished'] {
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface));
+}
+.modalBookStatusBadge[data-status='planned'] {
+    color: var(--color-secondary);
+    background: color-mix(in srgb, var(--color-muted) 10%, var(--color-surface));
 }
 .modalBookIdentity > strong {
     display: block;
@@ -557,8 +596,79 @@
     font-size: 1rem;
     font-weight: 700;
 }
-.modalBookLog .modalBookFacts {
-    padding-top: 10px;
+.modalBookLogMeta {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 12px 0 16px;
+    border-top: 1px solid var(--color-border, #dbe2ea);
+}
+.modalBookLogMeta > div,
+.modalBookLogRating {
+    display: grid;
+    gap: 4px;
+}
+.modalBookLogMeta span,
+.modalBookLogProgressHeading > span,
+.modalBookLogRating > span {
+    color: var(--color-muted, #566476);
+}
+.modalBookLogMeta strong,
+.modalBookLogProgressHeading strong,
+.modalBookLogRating strong {
+    font-size: 1rem;
+    font-weight: 650;
+}
+.modalBookLogProgress {
+    display: grid;
+    gap: 8px;
+    padding: 16px 0;
+    border-top: 1px solid var(--color-border, #dbe2ea);
+    border-bottom: 1px solid var(--color-border, #dbe2ea);
+}
+.modalBookLogProgressHeading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+.modalBookLogProgress progress {
+    width: 100%;
+    height: 10px;
+    accent-color: var(--modalAccent);
+}
+.modalBookLogProgress progress::-webkit-progress-bar {
+    border-radius: 99px;
+    background: var(--color-bg, #f2f5f8);
+}
+.modalBookLogProgress progress::-webkit-progress-value {
+    border-radius: 99px;
+    background: var(--modalAccent);
+}
+.modalBookLogProgress progress::-moz-progress-bar {
+    border-radius: 99px;
+    background: var(--modalAccent);
+}
+.modalBookLogProgress small {
+    color: var(--color-muted, #566476);
+}
+.modalBookLogRating {
+    padding-top: 16px;
+}
+.modalBookLogRating > div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.modalBookLogRating [aria-hidden='true'] {
+    color: #d4a62f;
+    letter-spacing: 1px;
+    font-size: 1.25rem;
+}
+@media (max-width: 420px) {
+    .modalBookLogMeta {
+        grid-template-columns: 1fr;
+    }
 }
 .modalBookFlags {
     margin: 0;
@@ -762,29 +872,297 @@
 }
 
 /* Keep modal copy readable with the 10px rem base. */
-.workspaceModal .modalHeader h2 { font-size:clamp(1.7rem,4vw,2.2rem); }
-.workspaceModal .modalEyebrow { font-size:1rem; }
-.workspaceModal .modalButton { font-size:1.3rem; }
-.workspaceModal :is(.modalHint,.modalEmpty,.modalProse) { font-size:1.4rem; }
-.workspaceModal .modalEditorHeading { font-size:1.3rem; }
-.workspaceModal .modalPropertyRow>span:first-child { font-size:1.3rem; }
-.workspaceModal .modalRatingValue { font-size:1.2rem; }
-.workspaceModal .modalField label { font-size:1.2rem; }
-.workspaceModal .modalField :is(input,textarea,select) { font-size:1.4rem; }
-.workspaceModal .modalFieldError,.workspaceModal .modalError { font-size:1.2rem; }
-.workspaceModal .modalBookInfo p,.workspaceModal .modalAccountCard p { font-size:1.2rem; }
-.workspaceModal .modalBookDetails>h3 { font-size:1.8rem; }
-.workspaceModal .modalBookFacts dt { font-size:1.1rem; }
-.workspaceModal .modalBookFacts dd { font-size:1.4rem; }
-.workspaceModal .modalBookFlags { font-size:1.2rem; }
-.workspaceModal .modalSegmentCount { font-size:1.1rem; }
-.workspaceModal .modalPlaylistLink { font-size:1.2rem; }
-.workspaceModal .modalBadge { font-size:1.1rem; }
-.workspaceModal .modalJournalHeader h3 { font-size:1.8rem; }
-.workspaceModal .modalJournalHeader h3 span { font-size:1.2rem; }
-.workspaceModal .modalJournalMeta { font-size:1.2rem; }
-.workspaceModal .modalJournalItem h4 { font-size:1.8rem; }
-.workspaceModal .modalSegments button { font-size:1.3rem; }
+.workspaceModal .modalHeader h2 {
+    font-size: clamp(1.7rem, 4vw, 2.2rem);
+}
+.workspaceModal .modalEyebrow {
+    font-size: 1rem;
+}
+.workspaceModal .modalButton {
+    font-size: 1.3rem;
+}
+.workspaceModal :is(.modalHint, .modalEmpty, .modalProse) {
+    font-size: 1.4rem;
+}
+.workspaceModal .modalEditorHeading {
+    font-size: 1.3rem;
+}
+.workspaceModal .modalPropertyRow > span:first-child {
+    font-size: 1.3rem;
+}
+.workspaceModal .modalRatingValue {
+    font-size: 1.2rem;
+}
+.workspaceModal .modalField label {
+    font-size: 1.2rem;
+}
+.workspaceModal .modalField :is(input, textarea, select) {
+    font-size: 1.4rem;
+}
+.classificationInput {
+    position: relative;
+}
+.classificationInput input {
+    padding-right: 38px;
+}
+.classificationInput button {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font: inherit;
+}
+.recordSelect {
+    display: block;
+    min-width: 0;
+}
+.recordSelectTrigger {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+    padding: 9px 10px;
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 8px;
+    background: var(--color-bg, #f2f5f8);
+    color: var(--color-text, inherit);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.recordSelectTrigger > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.recordSelectTrigger:is(:hover, :focus-visible, [aria-expanded='true']) {
+    border-color: var(--color-primary);
+}
+.recordSelectArrow {
+    color: var(--color-muted);
+    flex: none;
+}
+.recordDropdownMenu {
+    position: fixed;
+    inset: auto;
+    box-sizing: border-box;
+    margin: 0;
+    padding: 4px;
+    overflow-y: auto;
+    border: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 8px;
+    background: var(--color-surface, #fff);
+    color: var(--color-text, #263746);
+    box-shadow: 0 6px 18px #0002;
+    font-family: inherit;
+}
+.recordDropdownMenu button {
+    display: block;
+    width: 100%;
+    border: 0;
+    padding: 8px 10px;
+    border-radius: 5px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    font: inherit;
+    cursor: pointer;
+}
+.recordDropdownMenu button:is(:hover, .is-active, [aria-selected='true']) {
+    background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+}
+.selectWrap .recordSelectTrigger {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+}
+.selectWrap > .recordSelect ~ svg {
+    display: none;
+}
+.workspaceModal .modalFieldError,
+.workspaceModal .modalError {
+    font-size: 1.2rem;
+}
+.workspaceModal .modalBookInfo p,
+.workspaceModal .modalAccountCard p {
+    font-size: 1.2rem;
+}
+.workspaceModal .modalBookDetails > h3 {
+    font-size: 1.8rem;
+}
+.workspaceModal .modalBookFacts dt {
+    font-size: 1.1rem;
+}
+.workspaceModal .modalBookFacts dd {
+    font-size: 1.4rem;
+}
+.workspaceModal .modalBookFlags {
+    font-size: 1.2rem;
+}
+.workspaceModal .modalSegmentCount {
+    font-size: 1.1rem;
+}
+.workspaceModal .modalPlaylistLink {
+    font-size: 1.2rem;
+}
+.workspaceModal .modalBadge {
+    font-size: 1.1rem;
+}
+.workspaceModal .modalJournalHeader h3 {
+    font-size: 1.8rem;
+}
+.workspaceModal .modalJournalHeader h3 span {
+    font-size: 1.2rem;
+}
+.workspaceModal .modalJournalMeta {
+    font-size: 1.2rem;
+}
+.workspaceModal .modalJournalItem h4 {
+    font-size: 1.8rem;
+}
+.workspaceModal .modalSegments button {
+    font-size: 1.3rem;
+}
+
+.modalBookProfile {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+}
+.modalBookHero {
+    align-items: center;
+    align-self: center;
+}
+.modalBookProfile .modalBookCoverFrame {
+    width: 100%;
+    height: auto;
+    max-height: none;
+}
+.modalBookProfile .modalBookCoverFrame > img {
+    max-height: 34rem;
+}
+.modalBookDetails {
+    display: grid;
+    gap: 20px;
+    align-content: start;
+}
+.modalBookTranslator {
+    display: block;
+    color: var(--color-muted);
+}
+.workspaceModalBookDetail .modalHeader {
+    padding-block: 12px 8px;
+}
+.workspaceModalBookDetail .modalHeader .modalBookStatusBadge {
+    margin: 16px 0 0;
+}
+.workspaceModalBookDetail .modalBookFacts dd {
+    min-height: 1.4em;
+}
+.workspaceModalBookDetail .modalBookProgressValues {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+}
+.workspaceModalBookDetail .modalBookHeaderAuthor {
+    margin: 0;
+    color: var(--color-muted, #566476);
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.workspaceModalBookDetail .modalBookHeaderTitleRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 8px;
+    min-width: 0;
+}
+.workspaceModalBookDetail .modalBookHeaderTitleRow h2 {
+    margin: 12px 0 0;
+    min-width: 0;
+    max-width: 100%;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+.workspaceModalBookDetail .modalBookHeaderAuthor {
+    max-width: 100%;
+    min-width: 0;
+}
+.workspaceModalBookDetail .modalBookDetails {
+    padding-top: 0;
+}
+.modalBookInfoSection h4,
+.modalBookDetails .modalBookLog h4 {
+    margin: 0 0 8px;
+    font-size: 1.2rem;
+    font-weight: 700;
+}
+.modalBookDetails .modalBookLog {
+    padding: 24px 0 0;
+    border: 0;
+    border-top: 1px solid var(--color-border, #dbe2ea);
+    border-radius: 0;
+    background: transparent;
+}
+.modalBookDetails .modalBookFacts {
+    border: 0;
+    padding: 0;
+    row-gap: 24px;
+}
+.modalBookDetails .modalBookLogMeta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border: 0;
+    padding: 0;
+}
+.modalBookDetails .modalBookLogProgress {
+    border: 0;
+    padding: 24px 0 0;
+}
+.modalBookDetails .modalBookLogRating {
+    padding-top: 24px;
+}
+.workspaceModal .modalBookLogMeta span,
+.workspaceModal .modalBookLogProgressHeading > span,
+.workspaceModal .modalBookLogRating > span {
+    font-size: 1.1rem;
+}
+.workspaceModal .modalBookLogMeta strong,
+.workspaceModal .modalBookLogProgressHeading strong,
+.workspaceModal .modalBookLogRating strong {
+    font-size: 1.25rem;
+}
+.modalBookLogProgress small {
+    font-size: 1rem;
+}
+@media (max-width: 680px) {
+    .modalBookProfile {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .modalBookHero {
+        justify-content: center;
+    }
+    .modalBookProfile .modalBookCoverFrame {
+        width: min(200px, 60%);
+        height: auto;
+        max-width: none;
+        max-height: none;
+    }
+    .modalBookProfile .modalBookCoverFrame > img {
+        max-width: 100%;
+        max-height: 17.6rem;
+    }
+}
 .modalBookDescriptionItem {
     gap: 8px;
     padding: 12px;

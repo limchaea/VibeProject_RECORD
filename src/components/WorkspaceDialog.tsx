@@ -221,7 +221,13 @@ function OpenDialog({
             title = dialog.id ? '책 정보 편집' : 'New Book';
             content =
                 !dialog.id || book ? (
-                    <BookEditor {...actions} book={book} entries={data.entries} remove={remove} />
+                    <BookEditor
+                        {...actions}
+                        book={book}
+                        books={data.books}
+                        entries={data.entries}
+                        remove={remove}
+                    />
                 ) : null;
             break;
         case 'entry':
@@ -295,9 +301,16 @@ function OpenDialog({
                     <p className='modalEyebrow'>
                         {sync ? 'WORKSPACE' : confirm ? 'CONFIRM DELETE' : eyebrow}
                     </p>
-                    <h2 ref={heading} id={titleId} tabIndex={-1}>
-                        {sync ? '서재 다시 불러오기' : (confirm?.title ?? title)}
-                    </h2>
+                    {dialog.type === 'book' && book && !confirm && !sync && (
+                        <span className='modalBookStatusBadge' data-status={book.status}>
+                            {{ reading: 'Reading', finished: 'Done', planned: 'Wish' }[book.status]}
+                        </span>
+                    )}
+                    <div className='modalBookHeaderTitleRow'>
+                        <h2 ref={heading} id={titleId} tabIndex={-1}>
+                            {sync ? '서재 다시 불러오기' : (confirm?.title ?? title)}
+                        </h2>
+                    </div>
                 </div>
                 <button
                     className='modalClose'

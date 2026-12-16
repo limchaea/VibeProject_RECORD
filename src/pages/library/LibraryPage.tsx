@@ -1,3 +1,4 @@
+import { RecordSelect } from '../../components/RecordSelect';
 import './css/library.css';
 import { useState } from 'react';
 import Icon from '../../components/Icon';
@@ -61,7 +62,7 @@ export default function Library({ data, onDialog }: Props) {
                     <div className='toolGroup'>
                         <div className='selectWrap'>
                             <Icon name='filter' size={15} />
-                            <select
+                            <RecordSelect
                                 aria-label='독서 상태 필터'
                                 value={status}
                                 onChange={(event) => setStatus(event.target.value)}>
@@ -71,7 +72,7 @@ export default function Library({ data, onDialog }: Props) {
                                         {statusLabels[item]}
                                     </option>
                                 ))}
-                            </select>
+                            </RecordSelect>
                             <Icon name='down' size={11} />
                         </div>
                         <span className='toolDivider' />

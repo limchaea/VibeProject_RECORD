@@ -1,3 +1,4 @@
+import { RecordSelect } from '../components/RecordSelect';
 import { useState, useRef } from 'react';
 import type { FormEvent } from 'react';
 import Icon from '../components/Icon';
@@ -18,11 +19,27 @@ import { controlIssues, Field, formValues, FormActions, TextField } from './shar
 import type { ActionProps, Deletion } from './shared';
 import { api } from '../lib/api';
 import { highResolutionBookImage } from '../lib/bookImages';
+import { ClassificationSelect } from './ClassificationSelect';
+
+const categoryOptions = ['소설', '에세이', '논픽션', '시', '희곡', '만화', '기타'];
+const genreOptions = ['로맨스', '판타지', 'SF', '미스터리', '추리', '스릴러', '공포', '모험', '성장', '드라마', '역사', '철학', '심리', '과학', '인문', '사회', '경제', '자기계발', '기타'];
+
+function readingFormat(value?: string) {
+    const formats: Record<string, string> = {
+        'physical book': 'Physical Book', '종이책': 'Physical Book',
+        'e-book': 'E-book', 'ebook': 'E-book', '전자책': 'E-book',
+        'audiobook': 'Audiobook', 'audio book': 'Audiobook', '오디오북': 'Audiobook',
+    };
+    return formats[value?.trim().toLowerCase() ?? ''] ?? '';
+}
 
 type ApiBookResult = {
     source: string;
     title: string;
     author: string;
+    translator?: string;
+    category?: string;
+    genre?: string;
     publisher: string;
     isbn: string;
     publicationDate: string;
@@ -39,6 +56,10 @@ type ApiBookResult = {
     url: string;
 };
 
+function displayPublicationDate(value: string) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value.replace(/-/g, '.') : value;
+}
+
 function BookSearchPanel({
     busy,
     onSelect,
@@ -47,17 +68,20 @@ function BookSearchPanel({
     onSelect: (book: ApiBookResult) => void;
 }) {
     const [query, setQuery] = useState('');
+    const [searchType, setSearchType] = useState<'title' | 'author' | 'isbn'>('title');
     const [loading, setLoading] = useState(false);
     const [results, setResults] = useState<ApiBookResult[]>([]);
     const [message, setMessage] = useState('');
-    const [provider, setProvider] = useState<string | null>(null);
-    async function search() {
+    const [page, setPage] = useState(1);
+    const [hasMore, setHasMore] = useState(false);
+    async function search(nextPage = 1, append = false) {
         if (loading || busy || query.trim().length < 2) return;
         setLoading(true);
         setMessage('');
-        setResults([]);
+        if (!append) setResults([]);
         try {
-            const response = await api(`books/search?q=${encodeURIComponent(query.trim())}`);
+            const params = new URLSearchParams({ q: query.trim(), search_type: searchType, page: String(nextPage) });
+            const response = await api(`books/search?${params.toString()}`);
             const payload = await response.json();
             if (!response.ok)
                 throw new Error(
@@ -65,8 +89,18 @@ function BookSearchPanel({
                         ? payload.detail
                         : '도서 검색을 완료하지 못했어요.',
                 );
-            setProvider(payload.provider);
-            setResults(payload.results ?? []);
+            setPage(nextPage);
+            setHasMore(Boolean(payload.has_more));
+            setResults((previous) => {
+                const combined: ApiBookResult[] = append ? [...previous, ...(payload.results ?? [])] : (payload.results ?? []);
+                const seen = new Set<string>();
+                return combined.filter((book) => {
+                    if (!book.isbn) return true;
+                    if (seen.has(book.isbn)) return false;
+                    seen.add(book.isbn);
+                    return true;
+                });
+            });
             setMessage(
                 payload.message ??
                     (payload.results?.length
@@ -86,15 +120,21 @@ function BookSearchPanel({
             <div>
                 <p className='modalEyebrow'>BOOK LOOKUP</p>
                 <strong>도서 정보 검색</strong>
-                <p>YES24를 먼저 검색하고, 결과가 없으면 국립중앙도서관을 확인해요.</p>
+                <p>YES24에서 먼저 찾고, 부족한 결과는 국립중앙도서관에서 보완해요.</p>
             </div>
             <div className='bookSearchForm'>
+                <RecordSelect aria-label='Search type' value={searchType}
+                    onChange={(event) => setSearchType(event.target.value as 'title' | 'author' | 'isbn')}>
+                    <option value='title'>도서명</option>
+                    <option value='author'>저자명</option>
+                    <option value='isbn'>ISBN</option>
+                </RecordSelect>
                 <input
-                    aria-label='Search by book title'
+                    aria-label='Search books'
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder='Enter a book title'
-                    minLength={2}
+                    placeholder={searchType === 'isbn' ? 'ISBN-10 또는 ISBN-13' : searchType === 'author' ? '저자명 입력' : '도서명 입력'}
+                    minLength={searchType === 'isbn' ? 10 : 2}
                     maxLength={100}
                     onKeyDown={(e) => {
                         if (e.key === 'Enter') {
@@ -117,6 +157,7 @@ function BookSearchPanel({
                 </p>
             )}
             {results.length > 0 && (
+                <>
                 <ul className='bookSearchResults' aria-label='도서 검색 결과'>
                     {results.map((item, index) => (
                         <li key={`${item.isbn || item.title}-${index}`}>
@@ -141,21 +182,21 @@ function BookSearchPanel({
                                         {[
                                             item.author,
                                             item.publisher,
-                                            item.publicationDate,
+                                            displayPublicationDate(item.publicationDate),
                                             item.totalPages && `${item.totalPages}쪽`,
                                         ]
                                             .filter(Boolean)
                                             .join(' · ')}
                                     </small>
                                     <small>
-                                        {provider === 'yes24'
+                                        {item.source?.toLowerCase().includes('yes24')
                                             ? '출처: YES24'
                                             : '출처: 국립중앙도서관'}{' '}
                                         · 선택해 정보 채우기
                                     </small>
                                 </span>
                             </button>
-                            {provider === 'yes24' && item.url && (
+                            {item.source?.toLowerCase().includes('yes24') && item.url && (
                                 <a
                                     className='bookSearchSource'
                                     href={item.url}
@@ -167,6 +208,8 @@ function BookSearchPanel({
                         </li>
                     ))}
                 </ul>
+                {hasMore && <button className='modalButton' type='button' disabled={loading || busy} onClick={() => void search(page + 1, true)}>{loading ? '불러오는 중…' : '더 보기'}</button>}
+                </>
             )}
         </section>
     );
@@ -221,8 +264,6 @@ export function BookDetail({
     const legacyPublicationYear =
         book.year === publicationYear && !book.startDate && !book.endDate;
     const readingYear = legacyPublicationYear ? null : book.year;
-    const statusLabel =
-        ({ reading: 'Reading', finished: 'Finished', planned: 'Want to Read' } as const)[book.status];
     const counts: Record<View, number> = {
         all:
             sessions.length +
@@ -241,35 +282,22 @@ export function BookDetail({
     };
     const show = (view: View) => journalView === 'all' || journalView === view;
     const profile: [string, string | number][] = [
-        ['Category', book.category],
-        ['Publisher', book.publisher],
+        ['Author', book.author],
         ['Translator', book.translator],
-        ['Publication Date', book.publicationDate],
+        ['Publisher', book.publisher],
+        ['Published Date', book.publicationDate],
+        ['Category', book.category],
         ['Genre', book.genre],
         ['Series', book.series],
         ['Language', book.language],
-        ['Total Pages', book.totalPages ? `${book.totalPages.toLocaleString('en-US')} pages` : 'Not set'],
-        ['ISBN', book.isbn ?? ''],
-        ['Book Info', book.bookInfo],
-        ['Book Link', book.url],
-    ].filter(([, value]) => value !== '');
-    const bookLog: [string, string | number][] = [
-        ['Status', statusLabel],
-        ['Format', book.format],
-        ['Reading Year', readingYear ?? ''],
-        [
-            'Current Page',
-            latestPage != null
-                ? `${latestPage} pages${book.totalPages > 0 ? ` / ${book.totalPages} pages` : ''}`
-                : '',
-        ],
-        ['Start Date', book.startDate],
-        ['End Date', book.endDate],
-        ['Rating', book.rating != null ? `${book.rating}/5` : ''],
-        ['Finished', book.finished ? 'Yes' : ''],
-        ['Collected', book.collect ? 'Yes' : ''],
-        ['Favorite', book.favorite ? 'Yes' : ''],
-    ].filter(([, value]) => value !== '');
+        ['Pages', Number.isFinite(book.totalPages) && book.totalPages > 0 ? `${book.totalPages.toLocaleString('en-US')} pages` : ''],
+        ['URL', book.url],
+    ];
+    const hasTotalPages = Number.isFinite(book.totalPages) && book.totalPages > 0;
+    const progressPage = hasTotalPages ? Math.max(0, Math.min(Number.isFinite(latestPage) ? latestPage ?? 0 : 0, book.totalPages)) : 0;
+    const progressPercent = hasTotalPages
+        ? Math.round((progressPage / book.totalPages) * 100)
+        : 0;
     const addRecord = () => {
         if (
             journalView === 'sentence' ||
@@ -300,44 +328,57 @@ export function BookDetail({
                     </div>
                 </div>
                 <div className='modalBookDetails'>
-                    <div className='modalBookIdentity'>
-                        <h3>{book.title}</h3>
-                        <strong>{book.author}</strong>
-                    </div>
-                    {/* <h3>책 상세 정보</h3> */}
-                    {profile.length > 0 && (
-                        <dl className='modalBookFacts'>
-                            {profile.map(([label, value]) => (
-                                <div key={label}>
-                                    <dt>{label}</dt>
-                                    <dd>
-                                        {label === 'Book Link' && typeof value === 'string' ? (
-                                            <a href={value} target='_blank' rel='noreferrer'>
-                                                Open link ↗
-                                            </a>
-                                        ) : (
-                                            value
-                                        )}
-                                    </dd>
-                                </div>
-                            ))}
-                        </dl>
-                    )}
+                        <div className='modalBookInfoSection'>
+                            <h4>Book Info.</h4>
+                            <dl className='modalBookFacts'>
+                                {profile.map(([label, value]) => (
+                                    <div key={label}>
+                                        <dt>{label}</dt>
+                                        <dd>
+                                            {label === 'URL' && typeof value === 'string' && value ? (
+                                                <a href={value} target='_blank' rel='noreferrer'>
+                                                    Open link ↗
+                                                </a>
+                                            ) : (
+                                                value ?? ''
+                                            )}
+                                        </dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </div>
+                    <section className='modalBookLog' aria-label='Book Log'>
+                        <h4>Book Log</h4>
+                        <div className='modalBookLogMeta'>
+                            <div>
+                                <span>Format</span>
+                                <strong>{readingFormat(book.format) || ''}</strong>
+                            </div>
+                            <div>
+                                <span>Reading Year</span>
+                                <strong>{readingYear ?? ''}</strong>
+                            </div>
+                        </div>
+                        <div className='modalBookLogProgress'>
+                            <div className='modalBookLogProgressHeading'>
+                                <span>Reading Progress</span>
+                            </div>
+                            {hasTotalPages && <progress max={book.totalPages} value={progressPage} aria-label='Reading progress' />}
+                            <div className='modalBookProgressValues'>
+                                <small>{hasTotalPages ? `${progressPage} / ${book.totalPages} pages` : ''}</small>
+                                <small>{hasTotalPages ? `${progressPercent}%` : ''}</small>
+                            </div>
+                        </div>
+                        <div className='modalBookLogRating'>
+                            <span>Rating</span>
+                            <div aria-label={`${book.rating ?? 0} out of 5 stars`}>
+                                <span aria-hidden='true'>{Array.from({ length: 5 }, (_, index) => index < (book.rating ?? 0) ? '★' : '☆').join(' ')}</span>
+                                <strong>{book.rating ?? 0}/5</strong>
+                            </div>
+                        </div>
+                    </section>
                 </div>
             </section>
-            {bookLog.length > 0 && (
-                <section className='modalBookLog' aria-label='Book Log'>
-                    <h4>Book Log</h4>
-                    <dl className='modalBookFacts'>
-                        {bookLog.map(([label, value]) => (
-                            <div key={label}>
-                                <dt>{label}</dt>
-                                <dd>{value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </section>
-            )}
             <section className='modalJournalItem modalBookDescriptionItem'>
                 <h4>Introduction</h4>
                 {book.description ? (
@@ -765,10 +806,10 @@ export function BookRecordEditor({
                         </Field>
                         <Field label='Category' name='category' issues={issues}>
                             {(p) => (
-                                <select {...p} defaultValue={value('category') || 'highlight'}>
+                                <RecordSelect {...p} defaultValue={value('category') || 'highlight'}>
                                     <option value='highlight'>Highlight</option>
                                     <option value='favorite'>Favorite Quote</option>
-                                </select>
+                                </RecordSelect>
                             )}
                         </Field>
                         <label>
@@ -905,6 +946,7 @@ export function BookRecordEditor({
 }
 export function BookEditor({
     book,
+    books,
     entries,
     busy,
     issues,
@@ -914,14 +956,20 @@ export function BookEditor({
     remove,
 }: ActionProps & {
     book?: Book;
+    books: Book[];
     entries: Entry[];
     remove: (target: Deletion) => void;
 }) {
     const formRef = useRef<HTMLFormElement>(null);
+    const publicationYearOnly = useRef(/^\d{4}$/.test(book?.publicationDate ?? '') ? book!.publicationDate : '');
     const [searchedCover, setSearchedCover] = useState<string | undefined>();
     const [searchedSideCover, setSearchedSideCover] = useState<string | undefined>();
     const [searchedDimensions, setSearchedDimensions] = useState<Pick<ApiBookResult, 'coverWidthMm' | 'coverHeightMm' | 'thicknessMm'> | null>(null);
     const [rating, setRating] = useState(book?.rating ?? 0);
+    const [category, setCategory] = useState(book?.category ?? '');
+    const [genre, setGenre] = useState(book?.genre ?? '');
+    const categories = [...categoryOptions, ...books.map(b => b.category).filter(Boolean)];
+    const genres = [...genreOptions, ...books.map(b => b.genre).filter(Boolean)];
     const [editorTab, setEditorTab] = useState<'info' | 'log'>('info');
     const [progress, setProgress] = useState(() =>
         book?.totalPages
@@ -935,45 +983,40 @@ export function BookEditor({
         setProgress(total ? Math.min(100, Math.round((current / total) * 100)) : 0);
     }
     async function applySearchResult(searchResult: ApiBookResult) {
-        let result = searchResult;
-        // The title search provides the ISBN, then the detail endpoint confirms
-        // the exact edition's physical dimensions before saving it.
-        if (/^\d{13}$/.test(searchResult.isbn)) {
-            try {
-                const response = await api(`books/isbn/${encodeURIComponent(searchResult.isbn)}`);
-                if (response.ok) result = { ...searchResult, ...(await response.json()) };
-            } catch {
-                // Keep the dimensions returned by the title search if detail lookup is unavailable.
-            }
-        }
+        const result = searchResult;
+        publicationYearOnly.current = /^\d{4}$/.test(result.publicationDate) ? result.publicationDate : '';
         const values: Record<string, string> = {
             title: result.title,
             author: result.author,
+            translator: result.translator ?? '',
             publisher: result.publisher,
             isbn: result.isbn,
             publicationDate: /^\d{4}-\d{2}-\d{2}$/.test(result.publicationDate)
                 ? result.publicationDate
                 : '',
             totalPages: result.totalPages ? String(result.totalPages) : '',
-            rating: result.rating != null ? String(Math.round(result.rating)) : '',
-            format: result.format,
             series: result.series,
             description: result.description,
             url: result.url,
         };
+        const matchOption = (value: string | undefined, options: string[]) =>
+            options.find(option => option.toLocaleLowerCase() === value?.trim().toLocaleLowerCase()) ?? '';
+        if (!category) setCategory(matchOption(result.category, categories));
+        if (!genre) setGenre(matchOption(result.genre, genres));
         for (const [name, value] of Object.entries(values)) {
-            if (!value) continue;
+            if (!value && name !== 'url' && name !== 'publicationDate') continue;
             const field = formRef.current?.elements.namedItem(name);
             if (
                 field instanceof HTMLInputElement ||
                 field instanceof HTMLTextAreaElement ||
                 field instanceof HTMLSelectElement
-            )
+            ) {
+                if ((name === 'category' || name === 'genre') && field.value.trim()) continue;
                 field.value = value;
+            }
         }
-        if (result.rating != null) setRating(Math.max(0, Math.min(5, Math.round(result.rating))));
-        setSearchedCover(result.coverUrl || book?.coverUrl || '');
-        setSearchedSideCover(result.sideCoverUrl || book?.sideCoverUrl || '');
+        setSearchedCover(result.coverUrl || '');
+        setSearchedSideCover(result.sideCoverUrl || '');
         setSearchedDimensions({ coverWidthMm: result.coverWidthMm, coverHeightMm: result.coverHeightMm, thicknessMm: result.thicknessMm });
     }
     function submit(event: FormEvent<HTMLFormElement>) {
@@ -1010,16 +1053,16 @@ export function BookEditor({
             description: read('description').trim(),
             design: book?.design ?? 0,
             translator: read('translator').trim(),
-            publicationDate: read('publicationDate'),
+            publicationDate: read('publicationDate') || publicationYearOnly.current,
             series: read('series').trim(),
             language: read('language').trim(),
             bookInfo: book?.bookInfo ?? '',
-            format: read('format').trim(),
+            format: readingFormat(read('format')),
             year: read('year') ? Number(read('year')) : null,
             currentPage: read('currentPage') ? Number(read('currentPage')) : null,
             startDate: read('startDate'),
             endDate: read('endDate'),
-            rating: read('rating') ? Number(read('rating')) : null,
+            rating: read('rating') ? Number(read('rating')) : 0,
             finished:
                 read('status') === 'finished' ||
                 (event.currentTarget.querySelector<HTMLInputElement>('[name="finished"]')
@@ -1117,21 +1160,12 @@ export function BookEditor({
                             issues={issues}
                             type='date'
                             defaultValue={book?.publicationDate}
+                            onChange={() => { publicationYearOnly.current = ''; }}
                         />
-                        <TextField
-                            label='Category'
-                            name='category'
-                            issues={issues}
-                            defaultValue={book?.category}
-                            maxLength={100}
-                        />
-                        <TextField
-                            label='Genre'
-                            name='genre'
-                            issues={issues}
-                            defaultValue={book?.genre}
-                            maxLength={100}
-                        />
+                        <ClassificationSelect name='category' label='Category' value={category}
+                            onChange={setCategory} options={categories} error={issues.category} />
+                        <ClassificationSelect name='genre' label='Genre' value={genre}
+                            onChange={setGenre} options={genres} error={issues.genre} />
                         <TextField
                             label='Series'
                             name='series'
@@ -1158,13 +1192,7 @@ export function BookEditor({
                             defaultValue={book?.totalPages || undefined}
                             placeholder='Leave blank if unknown'
                         />
-                        <TextField
-                            label='ISBN'
-                            name='isbn'
-                            issues={issues}
-                            defaultValue={book?.isbn}
-                            maxLength={32}
-                        />
+                        <input type='hidden' name='isbn' defaultValue={book?.isbn ?? ''} />
                         <TextField
                             label='URL'
                             name='url'
@@ -1186,27 +1214,29 @@ export function BookEditor({
                             <span>Status</span>
                             <Field label='Status' name='status' issues={issues}>
                                 {(props) => (
-                                    <select
+                                    <RecordSelect
                                         {...props}
                                         aria-label='Status'
                                         defaultValue={book?.status ?? 'planned'}>
                                         <option value='planned'>Want to Read</option>
                                         <option value='reading'>Reading</option>
                                         <option value='finished'>Finished</option>
-                                    </select>
+                                    </RecordSelect>
                                 )}
                             </Field>
                         </div>
                         <div className='modalPropertyRow'>
                             <span>Format</span>
-                            <TextField
-                                label='Format'
-                                name='format'
-                                issues={issues}
-                                defaultValue={book?.format}
-                                maxLength={80}
-                                placeholder='Print, e-book, etc.'
-                            />
+                            <Field label='Format' name='format' issues={issues}>
+                                {(props) => (
+                                    <RecordSelect {...props} defaultValue={readingFormat(book?.format)}>
+                                        <option value=''>Not set</option>
+                                        <option value='Physical Book'>Physical Book</option>
+                                        <option value='E-book'>E-book</option>
+                                        <option value='Audiobook'>Audiobook</option>
+                                    </RecordSelect>
+                                )}
+                            </Field>
                         </div>
                         <div className='modalPropertyRow'>
                             <span>Current Page</span>
@@ -1267,7 +1297,8 @@ export function BookEditor({
                                 className='modalRatingPicker'
                                 role='group'
                                 aria-label='Choose a star rating'>
-                                <input type='hidden' name='rating' value={rating || ''} />
+                                <input type='hidden' name='rating' value={rating} />
+                                <button type='button' aria-label='Clear rating' aria-pressed={rating === 0} onClick={() => setRating(0)}>0</button>
                                 {Array.from({ length: 5 }, (_, index) => index + 1).map((value) => (
                                     <button
                                         key={value}
@@ -1284,7 +1315,7 @@ export function BookEditor({
                                     </button>
                                 ))}
                                 <span className='modalRatingValue'>
-                                    {rating ? `${rating}/5` : 'Not rated'}
+                                    {rating}/5
                                 </span>
                             </div>
                         </div>
@@ -1520,7 +1551,7 @@ export function EntryEditor({
             <fieldset className='modalFields' disabled={busy}>
                 <Field label='Book' name='bookId' issues={issues}>
                     {(props) => (
-                        <select
+                        <RecordSelect
                             {...props}
                             required
                             data-modal-focus
@@ -1534,13 +1565,13 @@ export function EntryEditor({
                                     {item.title} — {item.author}
                                 </option>
                             ))}
-                        </select>
+                        </RecordSelect>
                     )}
                 </Field>
                 <div className='modalGrid'>
                     <Field label='Record Type' name='kind' issues={issues}>
                         {(props) => (
-                            <select
+                            <RecordSelect
                                 {...props}
                                 value={kind}
                                 onChange={(e) => setKind(e.currentTarget.value as Entry['kind'])}>
@@ -1549,7 +1580,7 @@ export function EntryEditor({
                                         {label}
                                     </option>
                                 ))}
-                            </select>
+                            </RecordSelect>
                         )}
                     </Field>
                     <TextField

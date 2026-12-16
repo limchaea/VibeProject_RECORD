@@ -1,3 +1,4 @@
+import { RecordSelect } from '../../components/RecordSelect';
 import './css/records.css';
 import { useState, useMemo } from 'react';
 import Icon from '../../components/Icon';
@@ -94,7 +95,7 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
             <div className='recordsFilters' aria-label='필터'>
                 <div className='selectWrap'>
                     <Icon name='book' size={14} />
-                    <select
+                    <RecordSelect
                         aria-label='책 필터'
                         value={bookFilter}
                         onChange={(e) => setBookFilter(e.target.value)}>
@@ -104,12 +105,12 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
                                 {b.title}
                             </option>
                         ))}
-                    </select>
+                    </RecordSelect>
                     <Icon name='down' size={11} />
                 </div>
                 <div className='selectWrap'>
                     <Icon name='archive' size={14} />
-                    <select
+                    <RecordSelect
                         aria-label='날짜 필터'
                         value={dateFilter}
                         onChange={(e) => setDateFilter(e.target.value)}>
@@ -119,7 +120,7 @@ export default function Records({ data, onDialog, onNavigate }: Props) {
                                 {m.replace(/-/g, '. ')}
                             </option>
                         ))}
-                    </select>
+                    </RecordSelect>
                     <Icon name='down' size={11} />
                 </div>
                 {hasActiveFilter && (
