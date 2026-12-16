@@ -5,13 +5,15 @@
     --readingWash: #e7eff4;
     --readingSelect: #073d5b;
     --readingSelectText: #fff;
-    --readingHeatOne: #e2eef5;
-    --readingHeatTwo: #b4d1e1;
+    --readingHeatZero: #ffffff;
+    --readingHeatOne: #b4d1e1;
+    --readingHeatTwo: #79abc3;
     --readingHeatThree: #437b99;
     --readingHeatFour: #073d5b;
     --readingHeatOnDeep: #fff;
     --readingHeatOnPale: #143c52;
     font-family:
+        Outfit,
         'Pretendard Variable',
         Pretendard,
         -apple-system,
@@ -38,8 +40,9 @@
     --readingWash: #283d4b;
     --readingSelect: #b3d5ea;
     --readingSelectText: #102e3e;
-    --readingHeatOne: #2b4657;
-    --readingHeatTwo: #3c6075;
+    --readingHeatZero: #1e303d;
+    --readingHeatOne: #3c6075;
+    --readingHeatTwo: #5f8ca4;
     --readingHeatThree: #86b5cd;
     --readingHeatFour: #b2d7ec;
     --readingHeatOnDeep: #102e3e;
@@ -322,6 +325,46 @@
     border-radius: var(--radius);
     background: linear-gradient(105deg, var(--readingWash) 20%, var(--color-surface));
 }
+.readingEditorialWithBooks {
+    align-items: center;
+    min-height: 300px;
+    padding: clamp(18px, 2.5vw, 30px);
+}
+.readingEditorialWithBooks .readingEditorialCopy {
+    flex: 1 1 38%;
+    min-width: 0;
+    align-self: center;
+    z-index: 1;
+}
+.readingEditorialBookcase {
+    flex: 1 1 100%;
+    width: 100%;
+    min-width: 0;
+    --library-shelf-height: 250px;
+    --library-book-scale: 0.78;
+}
+.readingEditorialBookcaseHead {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 14px;
+    margin: 0 0 8px;
+    padding: 0 12px;
+    color: var(--readingInk);
+    font-size: 1rem;
+    font-weight: 690;
+    letter-spacing: 0.15em;
+}
+.readingEditorialWithBooks .readingEditorialBookcase .shelfLedge {
+    width: calc(100% - 36px);
+    margin-left: 18px;
+}
+.readingEditorialWithBooks .readingEditorialIndex {
+    position: absolute;
+    top: 20px;
+    right: 22px;
+    z-index: 1;
+}
 .readingEditorial::after {
     content: '';
     position: absolute;
@@ -441,7 +484,7 @@
 .readingHeatDay,
 .readingHeatCell,
 .readingHeatSwatch {
-    background: var(--light-surface);
+    background: var(--readingHeatZero);
 }
 .readingHeatCell {
     display: block;
@@ -473,20 +516,24 @@
     gap: 12px;
 }
 .readingHeatYear {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-width: 1000px;
+    margin-inline: auto;
+    gap: 8px;
 }
 .readingHeatYear .readingHeatMonth {
-    padding: 10px;
+    min-width: 0;
+    padding: 12px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--card-bg);
 }
 .readingHeatYear h3 {
-    margin: 0 0 3px 3px;
+    margin: 0 0 8px;
     color: var(--readingInk);
     font-size: 1.3rem;
     font-weight: 650;
+    text-align: center;
 }
 .readingHeatCellGrid {
     display: grid;
@@ -502,14 +549,21 @@
     height: 10px;
 }
 .readingHeatYear .readingHeatCellGrid {
-    grid-template-rows: repeat(7, 8px);
-    grid-auto-columns: 8px;
-    gap: 2px;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    gap: 5px;
+}
+.readingHeatWeek {
+    display: flex;
+    justify-content: flex-start;
+    column-gap: calc(25% - 17.5px);
 }
 .readingHeatYear .readingHeatCell,
 .readingHeatYear .readingHeatCellBlank {
-    width: 8px;
-    height: 8px;
+    width: 14px;
+    height: 14px;
 }
 .readingHeatYear .readingHeatDay {
     min-height: 29px;
@@ -637,6 +691,33 @@
         grid-template-columns: minmax(0, 1fr);
     }
 }
+@media (max-width: 1000px) {
+    .readingEditorialWithBooks {
+        align-items: stretch;
+        flex-direction: column;
+        gap: 14px;
+        min-height: 0;
+        padding-bottom: 24px;
+    }
+    .readingEditorialBookcase {
+        flex: none;
+        width: 100%;
+        --library-shelf-height: 230px;
+        --library-book-scale: 0.68;
+    }
+}
+@media (max-width: 700px) {
+    .readingHeatYear {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        max-width: 100%;
+    }
+}
+@media (max-width: 1000px) and (min-width: 701px) {
+    .readingHeatYear {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        max-width: 100%;
+    }
+}
 @media (max-width: 560px) {
     .archiveControlRow {
         align-items: flex-start;
@@ -653,6 +734,13 @@
     .readingEditorial {
         align-items: flex-start;
         flex-direction: column;
+    }
+    .readingEditorialWithBooks {
+        padding-top: 42px;
+    }
+    .readingEditorialBookcase {
+        --library-shelf-height: 220px;
+        --library-book-scale: 0.62;
     }
     .readingEditorial::after {
         right: -125px;
@@ -680,5 +768,10 @@
     .readingHeatmap .readingHeatDay {
         min-height: 40px;
         padding: 4px;
+    }
+}
+@media (max-width: 380px) {
+    .readingHeatYear {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }

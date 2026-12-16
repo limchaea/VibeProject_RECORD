@@ -11,20 +11,16 @@ import {
 } from '../calendar/components/ReadingCalendar';
 import type { Dialog, Workspace } from '../../types';
 import ReadingMetrics from './components/ReadingMetrics';
+import BookShelf from '../library/components/BookShelf';
 type Scale = 'month' | 'year';
 
 function heatmapDays(month: string) {
     const [year, monthNumber] = month.split('-').map(Number);
-    const firstWeekday = new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay();
     const dayCount = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-    const weeks = Math.ceil((firstWeekday + dayCount) / 7);
-
-    return Array.from({ length: weeks * 7 }, (_, index) => {
-        const day = Math.floor(index / 7) * 7 + (index % 7) - firstWeekday + 1;
-        return day > 0 && day <= dayCount
-            ? `${month}-${String(day).padStart(2, '0')}`
-            : null;
-    });
+    return Array.from(
+        { length: dayCount },
+        (_, index) => `${month}-${String(index + 1).padStart(2, '0')}`,
+    );
 }
 export default function Statistics({
     data,
@@ -54,6 +50,42 @@ export default function Statistics({
     );
     const days = useMemo(() => groupReadingDays(entries), [entries]);
     const bookMap = useMemo(() => new Map(data.books.map((book) => [book.id, book])), [data.books]);
+    const readBookDates = useMemo(() => {
+        const dates = new Map<number, string>();
+        if (scale === 'year') {
+            data.books.forEach((book) => {
+                const isFinished = book.status === 'finished' || book.finished;
+                if (isFinished && Number(book.year) === Number(year)) {
+                    dates.set(book.id, `${year}-${book.endDate?.slice(5) || '01-01'}`);
+                }
+            });
+            return dates;
+        }
+        const addBookDate = (bookId: number, date: string) => {
+            if (!date.startsWith(period)) return;
+            const previous = dates.get(bookId);
+            if (!previous || date < previous) dates.set(bookId, date);
+        };
+        entries
+            .filter((entry) => entry.kind === 'session')
+            .forEach((entry) => addBookDate(entry.bookId, entry.date));
+        data.readingTracker.forEach((entry) => addBookDate(entry.bookId, entry.date));
+        data.books.forEach((book) => {
+            if (book.status === 'finished' && book.endDate) addBookDate(book.id, book.endDate);
+        });
+        return dates;
+    }, [scale, year, entries, data.readingTracker, data.books, period]);
+    const readBooks = useMemo(
+        () =>
+            data.books
+                .filter((book) => readBookDates.has(book.id))
+                .sort(
+                    (a, b) =>
+                        (readBookDates.get(a.id) ?? '').localeCompare(readBookDates.get(b.id) ?? '') ||
+                        a.title.localeCompare(b.title, 'ko-KR'),
+                ),
+        [data.books, readBookDates],
+    );
     const sessionCounts = new Map<string, number>();
     let sessions = 0;
     let quotes = 0;
@@ -66,7 +98,6 @@ export default function Statistics({
         else if (entry.kind === 'thought') thoughts += 1;
     }
     const readingDays = sessionCounts.size;
-    const sessionDates = [...sessionCounts.keys()].sort();
     const metrics = [
         { label: '독서 세션', value: sessions, unit: '회', note: '저장한 세션 기록' },
         { label: '독서한 날', value: readingDays, unit: '일', note: '세션이 있는 날짜, 중복 제외' },
@@ -141,32 +172,18 @@ export default function Statistics({
                     </button>
                 </div>
             </div>
-            <section className='readingEditorial' aria-label={`${label} 독서 결산`}>
-                <div className='readingEditorialCopy'>
-                    <span className='readingOverline'>01 / FIELD NOTES</span>
-                    <h2>
-                        {readingDays
-                            ? `${readingDays.toLocaleString('ko-KR')}일의 독서`
-                            : entries.length
-                              ? '책에서 만난 문장과 생각'
-                              : '아직 기록이 없는 기간이에요'}
-                    </h2>
-                    <p>
-                        {readingDays
-                            ? `독서 세션을 ${sessions.toLocaleString('ko-KR')}회 기록했어요.`
-                            : entries.length
-                              ? '독서 세션은 아직 없지만 문장과 생각을 남겼어요.'
-                              : '다른 기간을 선택하면 그때 남긴 기록을 볼 수 있어요.'}
-                    </p>
-                    {readingDays > 0 && (
-                        <p className='readingSessionSpan'>
-                            {readingDateLabel(sessionDates[0])}
-                            {readingDays > 1
-                                ? ` – ${readingDateLabel(sessionDates[sessionDates.length - 1])}`
-                                : ''}{' '}
-                            · 세션 기록 날짜
-                        </p>
-                    )}
+            <section
+                className='readingEditorial readingEditorialWithBooks'
+                aria-label={`${label} 독서 결산`}>
+                <div className='readingEditorialBookcase'>
+                    <div className='readingEditorialBookcaseHead'>
+                        <span>01 / FIELD NOTES</span>
+                        <span>{readBooks.length}권</span>
+                    </div>
+                    <BookShelf
+                        books={readBooks}
+                        onSelect={(book) => onDialog({ type: 'book', id: book.id })}
+                    />
                 </div>
                 <span className='readingEditorialIndex' aria-hidden='true'>
                     VOL. {period.replace('-', '.')}
@@ -219,21 +236,29 @@ export default function Statistics({
                                     className='readingHeatCellGrid'
                                     role='group'
                                     aria-label={`${readingDateLabel(value)} 일별 독서 세션 수`}>
-                                    {heatmapDays(value).map((day, index) => {
-                                        if (!day) {
-                                            return <span className='readingHeatCellBlank' key={`blank-${index}`} aria-hidden='true' />;
-                                        }
-                                        const count = sessionCounts.get(day) ?? 0;
-                                        return (
-                                            <span
-                                                className='readingHeatCell'
-                                                key={day}
-                                                data-intensity={Math.min(count, 4)}
-                                                title={`${readingDateLabel(day)} · 독서 세션 ${count}회`}
-                                                aria-label={`${readingDateLabel(day)} 독서 세션 ${count}회`}
-                                            />
-                                        );
-                                    })}
+                                    {Array.from(
+                                        { length: Math.ceil(heatmapDays(value).length / 5) },
+                                        (_, rowIndex) => (
+                                            <div
+                                                className='readingHeatWeek'
+                                                key={rowIndex}>
+                                                {heatmapDays(value)
+                                                    .slice(rowIndex * 5, rowIndex * 5 + 5)
+                                                    .map((day) => {
+                                                        const count = sessionCounts.get(day) ?? 0;
+                                                        return (
+                                                            <span
+                                                                className='readingHeatCell'
+                                                                key={day}
+                                                                data-intensity={Math.min(count, 4)}
+                                                                title={`${readingDateLabel(day)} · 독서 세션 ${count}회`}
+                                                                aria-label={`${readingDateLabel(day)} 독서 세션 ${count}회`}
+                                                            />
+                                                        );
+                                                    })}
+                                            </div>
+                                        ),
+                                    )}
                                 </div>
                             )}
                         </div>
