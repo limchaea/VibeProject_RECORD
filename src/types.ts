@@ -15,6 +15,7 @@ export interface Book {
     totalPages: number;
     description: string;
     design: number;
+    color?: string;
     createdAt: string;
     isbn?: string;
     translator: string;

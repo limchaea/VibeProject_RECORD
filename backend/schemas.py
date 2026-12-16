@@ -26,6 +26,12 @@ class ImageCrop(BaseModel):
         return self
 
 
+class CoverColorCache(CleanText):
+    url: str = Field(min_length=1, max_length=2000)
+    crop: ImageCrop | None = None
+    color: str = Field(pattern=r'^#[0-9A-Fa-f]{6}$')
+
+
 class BookInput(CleanText):
     title: str = Field(min_length=1, max_length=250)
     author: str = Field(min_length=1, max_length=160)

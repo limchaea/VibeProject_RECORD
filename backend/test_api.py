@@ -58,6 +58,25 @@ class ReadingArchiveTests(IsolatedAsyncioTestCase):
         self.assertEqual(status, 200, payload)
         self.assertEqual(headers[b'cache-control'], b'private, no-store')
         return payload
+
+    async def test_full_reading_progress_marks_book_done(self):
+        await self.get_workspace()
+        status, book, _ = await self.reader.call('POST', 'books', {
+            'title': 'Progress test', 'author': 'Reader', 'totalPages': 100, 'currentPage': 99})
+        self.assertEqual(status, 201)
+        self.assertFalse(book['finished'])
+        status, _, _ = await self.reader.call('POST', 'entries', {
+            'bookId': book['id'], 'kind': 'session', 'date': '2026-01-01', 'page': 100})
+        self.assertEqual(status, 201)
+        saved = next(b for b in (await self.get_workspace())['books'] if b['id'] == book['id'])
+        self.assertEqual(saved['status'], 'finished')
+        self.assertTrue(saved['finished'])
+        status, updated, _ = await self.reader.call('PUT', f"books/{book['id']}", {
+            'title': 'Progress test', 'author': 'Reader', 'totalPages': 100, 'currentPage': 100,
+            'status': 'reading', 'finished': False})
+        self.assertEqual(status, 200)
+        self.assertEqual(updated['status'], 'finished')
+        self.assertTrue(updated['finished'])
     async def test_custom_book_images_are_independent_and_owned(self):
         await self.get_workspace()
         base = {'title': 'Image test', 'author': 'Test', 'coverUrl': 'https://example.org/original.jpg',
@@ -79,6 +98,27 @@ class ReadingArchiveTests(IsolatedAsyncioTestCase):
         self.assertEqual((await other.call('PUT', path, base))[0], 404)
         saved = next(b for b in (await self.get_workspace())['books'] if b['id'] == book['id'])
         self.assertEqual(saved['customSideCoverUrl'], updated['customSideCoverUrl'])
+
+    async def test_cover_color_cache_tracks_cover_only_and_is_owned(self):
+        await self.get_workspace()
+        url = 'https://example.org/cover.jpg'
+        crop = {'x': .1, 'y': .1, 'width': .8, 'height': .8}
+        base = {'title': 'Color test', 'author': 'Test', 'coverUrl': url, 'coverCrops': {url: crop}}
+        status, book, _ = await self.reader.call('POST', 'books', base)
+        self.assertEqual(status, 201)
+        path = f"books/{book['id']}"
+        payload = {'url': url, 'crop': crop, 'color': '#abcdef'}
+        self.assertEqual((await self.reader.call('PATCH', path + '/cover-color', payload))[0], 200)
+        other = Browser()
+        await self.get_workspace(other)
+        self.assertEqual((await other.call('PATCH', path + '/cover-color', payload))[0], 404)
+        status, updated, _ = await self.reader.call('PUT', path, {**base, 'status': 'reading'})
+        self.assertEqual(status, 200)
+        self.assertEqual(updated['color'], '#abcdef')
+        status, updated, _ = await self.reader.call('PUT', path, {**base, 'coverCrops': {}})
+        self.assertEqual(status, 200)
+        self.assertEqual(updated['color'], '#3E4A87')
+        self.assertEqual((await self.reader.call('PATCH', path + '/cover-color', payload))[0], 409)
 
     async def test_custom_image_migration_preserves_originals(self):
         await self.get_workspace()

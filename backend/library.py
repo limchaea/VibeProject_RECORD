@@ -17,11 +17,11 @@ from fastapi import APIRouter, HTTPException, Path, Query
 if __package__:
     from .accounts import DB, User, user_json
     from .book_dimensions import FIELDS, dimensions, nlk_dimensions
-    from .schemas import BookInput, EntryInput, RecordInput, ThemeInput
+    from .schemas import BookInput, CoverColorCache, EntryInput, RecordInput, ThemeInput
 else:
     from accounts import DB, User, user_json
     from book_dimensions import FIELDS, dimensions, nlk_dimensions
-    from schemas import BookInput, EntryInput, RecordInput, ThemeInput
+    from schemas import BookInput, CoverColorCache, EntryInput, RecordInput, ThemeInput
 router = APIRouter()
 RowId = Annotated[int, Path(gt=0, le=2**63 - 1)]
 
@@ -429,16 +429,17 @@ def lookup_book_by_isbn(isbn: str):
         raise HTTPException(404, '해당 ISBN의 YES24 도서 정보를 찾지 못했습니다.')
     return result
 def book_json(row: sqlite3.Row) -> dict:
+    complete = row['total_pages'] > 0 and (row['current_page'] or 0) >= row['total_pages']
     result = {
         'id': row['id'], 'title': row['title'], 'author': row['author'], 'publisher': row['publisher'],
         'category': row['category'],
-        'genre': row['genre'], 'status': row['status'], 'totalPages': row['total_pages'],
+        'genre': row['genre'], 'status': 'finished' if complete else row['status'], 'totalPages': row['total_pages'],
         'description': row['description'], 'color': row['color'], 'design': row['design'],
         'createdAt': row['created_at'],
         'translator': row['translator'], 'publicationDate': row['publication_date'], 'series': row['series'],
         'language': row['language'], 'bookInfo': row['book_info'], 'format': row['format'], 'year': row['year'],
         'currentPage': row['current_page'], 'startDate': row['start_date'], 'endDate': row['end_date'],
-        'rating': row['rating'], 'finished': bool(row['finished']), 'collect': bool(row['collect']),
+        'rating': row['rating'], 'finished': bool(complete or row['finished']), 'collect': bool(row['collect']),
         'favorite': bool(row['favorite']), 'url': row['url'], 'playlistUrl': row['playlist_url'],
         'coverUrl': row['cover_url'],
         'sideCoverUrl': row['side_cover_url'],
@@ -496,12 +497,20 @@ def owned_entry(conn: sqlite3.Connection, owner: int, entry_id: int) -> sqlite3.
         raise HTTPException(404, '기록을 찾을 수 없습니다.')
     return entry
 def book_values(data: BookInput) -> tuple:
-    return (data.title, data.author, data.publisher, data.category, data.genre, data.status,
+    complete = data.totalPages > 0 and data.currentPage is not None and data.currentPage >= data.totalPages
+    return (data.title, data.author, data.publisher, data.category, data.genre, 'finished' if complete else data.status,
             data.totalPages, data.description, data.color, data.design, data.isbn, data.translator,
             data.publicationDate, data.series, data.language, data.bookInfo, data.format, data.year,
-            data.currentPage, data.startDate, data.endDate, data.rating, int(data.finished), int(data.collect),
+            data.currentPage, data.startDate, data.endDate, data.rating, int(complete or data.finished), int(data.collect),
             int(data.favorite), data.url, data.playlistUrl, data.coverUrl, data.sideCoverUrl,
             data.coverWidthMm, data.coverHeightMm, data.thicknessMm, data.customCoverUrl, data.customSideCoverUrl)
+
+
+def update_book_progress(conn, owner, book_id, page):
+    conn.execute("""UPDATE books SET current_page = ?,
+        status = CASE WHEN total_pages > 0 AND ? >= total_pages THEN 'finished' ELSE status END,
+        finished = CASE WHEN total_pages > 0 AND ? >= total_pages THEN 1 ELSE finished END
+        WHERE owner_id = ? AND id = ?""", (page, page, page, owner, book_id))
 
 DIMENSION_COLUMNS = dict(zip(FIELDS, ('cover_width_mm', 'cover_height_mm', 'thickness_mm')))
 
@@ -644,6 +653,28 @@ def create_book(data: BookInput, conn: DB, user: User):
         save_image_crops(conn, owner, cursor.lastrowid, data)
         save_dimension_sources(conn, owner, cursor.lastrowid, data)
         return book_json(owned_book(conn, owner, cursor.lastrowid))
+DEFAULT_COVER_COLOR = '#3E4A87'
+
+
+def cover_identity(row):
+    url = row['custom_cover_url'] or row['cover_url']
+    return url, json.loads(row['cover_crops']).get(url)
+
+
+@router.patch('/books/{id}/cover-color')
+def cache_cover_color(id: RowId, data: CoverColorCache, conn: DB, user: User):
+    owner = user['id']
+    with conn:
+        conn.execute('BEGIN IMMEDIATE')
+        row = owned_book(conn, owner, id)
+        crop = data.crop.model_dump() if data.crop else None
+        if cover_identity(row) != (data.url, crop):
+            raise HTTPException(409, '표지 이미지가 변경되었습니다.')
+        if row['color'].upper() == DEFAULT_COVER_COLOR:
+            conn.execute('UPDATE books SET color = ? WHERE owner_id = ? AND id = ?', (data.color, owner, id))
+        return {'color': owned_book(conn, owner, id)['color']}
+
+
 @router.put('/books/{id}')
 def update_book(id: RowId, data: BookInput, conn: DB, user: User):
     owner = user['id']
@@ -663,6 +694,11 @@ def update_book(id: RowId, data: BookInput, conn: DB, user: User):
             WHERE owner_id = ? AND id = ?''',
             (*book_values(data), owner, id))
         save_image_crops(conn, owner, id, data)
+        current = owned_book(conn, owner, id)
+        if cover_identity(previous) != cover_identity(current):
+            conn.execute('UPDATE books SET color = ? WHERE owner_id = ? AND id = ?', (DEFAULT_COVER_COLOR, owner, id))
+        elif 'color' not in data.model_fields_set:
+            conn.execute('UPDATE books SET color = ? WHERE owner_id = ? AND id = ?', (previous['color'], owner, id))
         save_dimension_sources(conn, owner, id, data)
         return book_json(owned_book(conn, owner, id))
 @router.delete('/books/{id}')
@@ -683,7 +719,7 @@ def create_entry(data: EntryInput, conn: DB, user: User):
             (owner_id, book_id, kind, date, text, page, place, weather, music, mood)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)''', (owner, *entry_values(data)))
         if data.kind == 'session' and data.page is not None:
-            conn.execute('UPDATE books SET current_page = ? WHERE owner_id = ? AND id = ?', (data.page, owner, data.bookId))
+            update_book_progress(conn, owner, data.bookId, data.page)
         return entry_json(owned_entry(conn, owner, cursor.lastrowid))
 @router.put('/entries/{id}')
 def update_entry(id: RowId, data: EntryInput, conn: DB, user: User):
@@ -697,7 +733,7 @@ def update_entry(id: RowId, data: EntryInput, conn: DB, user: User):
             place = ?, weather = ?, music = ?, mood = ? WHERE owner_id = ? AND id = ?''',
             (*entry_values(data), owner, id))
         if data.kind == 'session' and data.page is not None:
-            conn.execute('UPDATE books SET current_page = ? WHERE owner_id = ? AND id = ?', (data.page, owner, data.bookId))
+            update_book_progress(conn, owner, data.bookId, data.page)
         return entry_json(owned_entry(conn, owner, id))
 @router.delete('/entries/{id}')
 def delete_entry(id: RowId, conn: DB, user: User):
@@ -754,7 +790,7 @@ def create_record(book_id: RowId, kind: str, data: RecordInput, conn: DB, user: 
             cur = conn.execute(f'INSERT INTO {table}({cols}) VALUES({marks})', (owner, book_id, *values))
             row = conn.execute(f'SELECT * FROM {table} WHERE owner_id=? AND id=?', (owner,cur.lastrowid)).fetchone()
         if kind == 'tracker' and data.page is not None:
-            conn.execute('UPDATE books SET current_page=? WHERE owner_id=? AND id=?',(data.page,owner,book_id))
+            update_book_progress(conn, owner, book_id, data.page)
     return record_json(kind, row)
 
 
@@ -772,7 +808,7 @@ def update_record(kind: str, record_id: RowId, data: RecordInput, conn: DB, user
         setters=','.join(f'{f}=?' for f in fields)
         conn.execute(f"UPDATE {table} SET book_id=?,{setters},updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE owner_id=? AND id=?",(data.bookId,*values,owner,record_id))
         if kind == 'tracker' and data.page is not None:
-            conn.execute('UPDATE books SET current_page=? WHERE owner_id=? AND id=?',(data.page,owner,data.bookId))
+            update_book_progress(conn, owner, data.bookId, data.page)
         row=conn.execute(f'SELECT * FROM {table} WHERE owner_id=? AND id=?',(owner,record_id)).fetchone()
     return record_json(kind,row)
 

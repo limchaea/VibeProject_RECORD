@@ -9,6 +9,8 @@
     gap: 12px;
 }
 .bookCoverCard {
+    position: relative;
+    overflow: hidden;
     display: grid;
     place-items: center;
     min-width: 0;
@@ -18,6 +20,49 @@
     border-radius: var(--radius);
     background: var(--cover-panel-color, var(--panel-bg));
     transition: transform 0.18s ease, background-color 0.28s ease;
+}
+.bookCoverCardTitle {
+    position: absolute;
+    inset: auto 0 0;
+    width: 100%;
+    height: 28px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    border-top: 1px solid rgb(255 255 255 / 25%);
+    border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+    background: rgb(255 255 255 / 78%);
+    color: var(--cover-title-color, #10232b);
+    font-family: 'Pretendard Variable', Pretendard, sans-serif;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+    pointer-events: none;
+}
+.bookCoverCardTitle > span {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
+    .bookCoverCardTitle {
+        background: rgb(255 255 255 / 6%);
+        -webkit-backdrop-filter: blur(12px) saturate(140%);
+        backdrop-filter: blur(12px) saturate(140%);
+    }
+}
+:root[data-theme='dark'] .bookCoverCardTitle {
+    background: rgb(20 30 39 / 82%);
+    color: #fff;
+    border-top-color: rgb(255 255 255 / 18%);
+}
+@supports (backdrop-filter: blur(12px)) or (-webkit-backdrop-filter: blur(12px)) {
+    :root[data-theme='dark'] .bookCoverCardTitle {
+        background: rgb(20 30 39 / 25%);
+    }
 }
 .bookCoverCard:hover {
     transform: translateY(-2px);
