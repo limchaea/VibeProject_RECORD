@@ -8,6 +8,9 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
 from typing import Annotated
+from datetime import datetime, timezone
+from datetime import date
+from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Path, Query
 if __package__:
     from .accounts import DB, User, user_json
@@ -24,6 +27,91 @@ def clean_api_text(value) -> str:
     return html.unescape(re.sub(r'<[^>]+>', '', str(value))).strip()
 
 
+def publication_date(value) -> str:
+    text = clean_api_text(value)
+    if re.fullmatch(r'\d{4}', text):
+        return text
+    match = re.fullmatch(r'(\d{4})(?:[-.]?(\d{2})[-.]?(\d{2})|년\s*(\d{1,2})월\s*(\d{1,2})일)', text)
+    if not match: return ''
+    year, month, day, korean_month, korean_day = match.groups()
+    try:
+        return date(int(year), int(month or korean_month), int(day or korean_day)).isoformat()
+    except ValueError:
+        return ''
+
+
+def product_url(value, isbn: str) -> str:
+    url = clean_api_text(value)
+    if re.search(r'\s', url): return ''
+    try:
+        parsed = urlsplit(url)
+        if parsed.scheme != 'https' or parsed.username or parsed.password or parsed.port: return ''
+        host = (parsed.hostname or '').lower()
+        patterns = {'yes24.com': r'/product/goods/\d+/?', 'aladin.co.kr': r'/shop/wproduct\.aspx',
+                    'kyobobook.co.kr': r'/detail/[^/]+/?'}
+        for domain, pattern in patterns.items():
+            if (host == domain or host.endswith('.' + domain)) and re.fullmatch(pattern, parsed.path, re.I):
+                if domain == 'aladin.co.kr' and not re.search(r'(?:^|&)ItemId=\d+', parsed.query, re.I): return ''
+                return url
+    except ValueError:
+        pass
+    return ''
+
+
+def book_classification(*values) -> tuple[str, str]:
+    categories = {'소설': '소설', 'fiction': '소설', 'novel': '소설', '에세이': '에세이', 'essay': '에세이',
+                  '논픽션': '논픽션', 'non-fiction': '논픽션', 'nonfiction': '논픽션',
+                  '시집': '시', '시': '시', 'poetry': '시', '희곡': '희곡', 'drama': '희곡',
+                  '만화': '만화', 'comics': '만화'}
+    genres = {'로맨스': '로맨스', 'romance': '로맨스', '공포': '공포', 'horror': '공포',
+              '미스터리': '미스터리', 'mystery': '미스터리', '스릴러': '스릴러', 'thriller': '스릴러',
+              '판타지': '판타지', 'fantasy': '판타지', 'sf': 'SF', 'science fiction': 'SF',
+              '추리': '추리', 'detective fiction': '추리', '성장': '성장', 'coming-of-age': '성장',
+              '모험': '모험', 'adventure': '모험', '드라마': '드라마', '역사': '역사', 'history': '역사',
+              '철학': '철학', 'philosophy': '철학', '심리': '심리', 'psychology': '심리',
+              '과학': '과학', 'science': '과학', '인문': '인문', 'humanities': '인문',
+              '사회': '사회', '사회과학': '사회', 'economics': '경제', '경제': '경제',
+              '자기계발': '자기계발', 'self-help': '자기계발', '역사소설': '역사', 'historical fiction': '역사'}
+    category = genre = ''
+    for value in values:
+        if not isinstance(value, (str, list)): continue
+        for token in re.split(r'[>›/|;,]', ','.join(map(str, value)) if isinstance(value, list) else value):
+            token = token.strip().casefold()
+            if not token: continue
+            broad = categories.get(token, '')
+            combined = re.fullmatch(r'(.+?)\s+(논픽션|non-fiction|nonfiction)', token)
+            if combined and combined.group(1) in genres:
+                broad = '논픽션'
+                if not genre: genre = genres[combined.group(1)]
+            if token in ('한국소설', '영미소설', '일본소설', '중국소설', '프랑스소설', '독일소설') or (
+                token.endswith('소설') and token[:-2] in genres
+            ) or token in ('역사소설', 'historical fiction', 'science fiction'):
+                broad = '소설'
+            if not category and broad:
+                category = broad
+            if not genre and not broad: genre = genres.get(token, '')
+            if not genre and token.endswith('소설'): genre = genres.get(token[:-2], '')
+    if genre == category: genre = ''
+    return category, genre
+
+
+def contributor_names(value) -> tuple[str, str]:
+    authors, translators = [], []
+    text = re.sub(r',\s*(?=(?:translated|illustrated|illustrations)\s+by\b)', ';', clean_api_text(value), flags=re.I)
+    for group in re.split(r'\s*[/;；]\s*', text):
+        for part in group.split(','):
+            part = part.strip()
+            if not part or re.search(r'illustrat(?:ions?|or|ed)\b|감수|그림|삽화|일러스트|supervis(?:ed|or|ion)\b', part, re.I): continue
+            translated = bool(re.search(r'^translated\s+by\s+|\s*(?:역|옮김|번역)\s*$', part, re.I))
+            target = translators if translated else authors
+            if translated:
+                part = re.sub(r'^translated\s+by\s+|\s*(?:역|옮김|번역)\s*$', '', part, flags=re.I).strip()
+            else:
+                part = re.sub(r'^by\s+|\s*(?:지음|저|글)\s*$', '', part, flags=re.I).strip()
+            if part and part not in target: target.append(part)
+    return ', '.join(authors), ', '.join(translators)
+
+
 def yes24_image_url(value) -> str:
     url = clean_api_text(value)
     return re.sub(r'/(?:S|M|L|XL)$', '/XL', url, flags=re.IGNORECASE)
@@ -37,29 +125,32 @@ def request_json(url: str, headers: dict | None = None) -> dict:
 
 def yes24_item(item: dict) -> dict:
     """Normalize one YES24 result; dimensions are the physical book dimensions in mm."""
-    isbn = clean_api_text(item.get('isbn13') or item.get('isbn10'))
+    isbn = normalize_isbn13(item.get('isbn13') or item.get('isbn10'))
     intro = (item.get('contentDetail') or {}).get('bookIntroduction') or ''
     series = item.get('series') or []
     source_rating = item.get('starScore')
     rating = min(5, max(0, round(float(source_rating) / 2))) if source_rating is not None else None
+    author, translator = contributor_names(item.get('author'))
+    category, genre = book_classification(*(item.get(key) for key in ('categoryPath', 'categoryName', 'categories', 'category', 'genreName', 'genre', 'subject', 'keywords')))
     return {
         'source': 'YES24', 'title': clean_api_text(item.get('title')),
-        'author': clean_api_text(item.get('author')), 'publisher': clean_api_text(item.get('publisher')),
-        'isbn': isbn, 'publicationDate': clean_api_text(item.get('publishDate')),
+        'author': author, 'translator': translator, 'category': category, 'genre': genre,
+        'publisher': clean_api_text(item.get('publisher')),
+        'isbn': isbn, 'publicationDate': publication_date(item.get('publishDate')),
         'totalPages': item.get('pages') or None, 'rating': rating,
         'format': clean_api_text(item.get('itemFormat')), 'series': clean_api_text(series[0].get('seriesName')) if series else '',
         'description': clean_api_text(intro), 'coverUrl': yes24_image_url(item.get('cover')),
         'sideCoverUrl': clean_api_text(item.get('sideCover')),
         'coverWidthMm': item.get('width'), 'coverHeightMm': item.get('length'), 'thicknessMm': item.get('height'),
-        'url': clean_api_text(item.get('link')),
+        'url': product_url(item.get('link'), isbn) if isbn else '',
     }
 
 
-def yes24_books(query: str) -> list[dict]:
+def yes24_books(query: str, page: int = 1, page_size: int = 10) -> list[dict]:
     key = os.getenv('YES24_API_KEY', '').strip()
     if not key: return []
     url = 'https://apis.yes24.com/v1/goods/itemList?' + urlencode({
-        'query': query, 'category': 'BOOK', 'sort': 'RELATION', 'page': 1, 'pageSize': 10, 'detail': 'Y',
+        'query': query, 'category': 'BOOK', 'sort': 'RELATION', 'page': page, 'pageSize': page_size, 'detail': 'Y',
     })
     response = request_json(url, {'X-Api-Key': key})
     if not response.get('success'): return []
@@ -67,20 +158,59 @@ def yes24_books(query: str) -> list[dict]:
     return [book for book in (yes24_item(item) for item in items) if book['title']]
 
 
+def normalize_isbn13(value) -> str:
+    digits = re.sub(r'[^0-9Xx]', '', clean_api_text(value)).upper()
+    if len(digits) != 13 or not digits.isdigit() or not digits.startswith(('978', '979')):
+        return ''
+    checksum = sum(int(digit) * (1 if index % 2 == 0 else 3) for index, digit in enumerate(digits[:12]))
+    return digits if (10 - checksum % 10) % 10 == int(digits[12]) else ''
+
+
+def valid_isbn(value: str) -> str:
+    digits = re.sub(r'[^0-9Xx]', '', value or '').upper()
+    if len(digits) == 13:
+        return normalize_isbn13(digits)
+    if len(digits) == 10 and (sum((10 - i) * (10 if char == 'X' else int(char))
+                                  for i, char in enumerate(digits)) % 11 == 0):
+        return digits
+    return ''
+
+
+def isbn10_to_isbn13(value: str) -> str:
+    isbn10 = valid_isbn(value)
+    if len(isbn10) != 10:
+        return ''
+    body = '978' + isbn10[:9]
+    check = (10 - sum(int(d) * (1 if i % 2 == 0 else 3) for i, d in enumerate(body)) % 10) % 10
+    converted = body + str(check)
+    return normalize_isbn13(converted)
+
+
+def isbn_to_isbn13(value: str) -> str:
+    """Normalize either ISBN edition format to a validated ISBN13."""
+    normalized = valid_isbn(value)
+    if len(normalized) == 13:
+        return normalized
+    return isbn10_to_isbn13(normalized) if len(normalized) == 10 else ''
+
+
 def yes24_book_by_isbn(isbn: str) -> dict | None:
     key = os.getenv('YES24_API_KEY', '').strip()
-    if not key or not re.fullmatch(r'\d{13}', isbn):
+    normalized_isbn = normalize_isbn13(isbn)
+    if not key or not normalized_isbn:
         return None
     url = 'https://apis.yes24.com/v1/goods/itemDetail?' + urlencode({
-        'searchType': 'ISBN13', 'query': isbn, 'detail': 'Y',
+        'searchType': 'ISBN13', 'query': normalized_isbn, 'detail': 'Y',
     })
     response = request_json(url, {'X-Api-Key': key})
     if not response.get('success'):
         return None
     data = response.get('data', {})
-    item = data.get('item') or data.get('items', [{}])[0]
-    result = yes24_item(item) if item else None
-    return result if result and result['isbn'] == isbn else None
+    candidates = ([data['item']] if data.get('item') else []) + data.get('items', [])
+    matches = [yes24_item(item) for item in candidates
+               if (candidate_isbn := isbn_to_isbn13(item.get('isbn13') or item.get('isbn10')))
+               and candidate_isbn == normalized_isbn]
+    return matches[0] if len(matches) == 1 else None
 
 
 def nested_nl_records(value) -> list[dict]:
@@ -95,11 +225,16 @@ def nested_nl_records(value) -> list[dict]:
     return records
 
 
-def nl_books(query: str) -> list[dict]:
+def nl_books(query: str, search_type: str = 'title', page: int = 1, page_size: int = 10) -> list[dict]:
     key = os.getenv('NLK_OPENAPI_KEY', '').strip()
     if not key: return []
-    params = urlencode({'key': key, 'apiType': 'json', 'srchTarget': 'title', 'kwd': query,
-                        'pageNum': 1, 'pageSize': 10, 'category': '도서', 'sort': 'ititle'})
+    common = {'key': key, 'apiType': 'json', 'pageNum': page, 'pageSize': page_size,
+              'category': '도서', 'sort': 'ititle'}
+    if search_type == 'isbn':
+        params = urlencode({**common, 'detailSearch': 'true', 'isbnOp': 'isbn', 'isbnCode': query})
+    else:
+        target = 'author' if search_type == 'author' else 'title'
+        params = urlencode({**common, 'srchTarget': target, 'kwd': query})
     request = Request('https://www.nl.go.kr/NL/search/openApi/search.do?' + params,
                       headers={'Accept': 'application/json', 'User-Agent': 'RE-CORD/1.0'})
     with urlopen(request, timeout=8) as response:
@@ -117,45 +252,149 @@ def nl_books(query: str) -> list[dict]:
         title=clean_api_text(pick('title_info','titleInfo','title'))
         if not title: continue
         year=clean_api_text(pick('pub_year_info','pubYearInfo','pub_year'))
-        isbn=clean_api_text(pick('isbn','ISBN'))
+        author, translator = contributor_names(pick('author_info','authorInfo','author'))
+        category, genre = book_classification(*(item.get(key) for key in ('category', 'categoryName', 'genre', 'genreName', 'subject', 'subject_info', 'kdc_name')))
+        isbn_value=clean_api_text(pick('isbn','ISBN'))
+        isbn13 = next((isbn_to_isbn13(candidate) for candidate in re.findall(r'[0-9Xx-]{10,17}', isbn_value)
+                       if isbn_to_isbn13(candidate)), '')
+        if not isbn13:
+            isbn13 = normalize_isbn13(isbn_value)
         results.append({'source':'국립중앙도서관','title':title,
-            'author':clean_api_text(pick('author_info','authorInfo','author')),
+            'recordId':clean_api_text(pick('control_no', 'controlNo', 'record_id', 'recordId')),
+            'author':author, 'translator':translator, 'category':category, 'genre':genre,
             'publisher':clean_api_text(pick('pub_info','pubInfo','publisher')),
-            'publicationDate':year[:10], 'isbn':re.sub(r'[^0-9Xx]','',isbn),
+            'publicationDate':publication_date(year), 'isbn':isbn13,
             'totalPages':None, 'rating':None, 'format':'', 'series':'', 'description':'',
             'coverUrl':clean_api_text(pick('cover','cover_url','coverUrl','image_url')),
             'sideCoverUrl':clean_api_text(pick('sideCover','side_cover','sideCoverUrl','side_cover_url')),
             'coverWidthMm':None, 'coverHeightMm':None, 'thicknessMm':None,
-            'url':clean_api_text(pick('detail_link','detailLink','org_link','orgLink'))})
+            'url':''})
     return results
 
 
+def add_yes24_spine_images(books: list[dict], query: str) -> list[dict]:
+    """Keep NLK metadata and attach YES24 images only on an exact ISBN13 match."""
+    if not books or not os.getenv('YES24_API_KEY', '').strip():
+        return books
+    fetched_at = datetime.now(timezone.utc).isoformat()
+    for book in books:
+        isbn = normalize_isbn13(book.get('isbn'))
+        book['metadataSource'] = 'national-library'
+        book['metadataFetchedAt'] = fetched_at
+        book['imageSource'] = None
+        book['imageFetchedAt'] = None
+        book['isbnMatched'] = False
+        if isbn:
+            try:
+                match = yes24_book_by_isbn(isbn)
+            except (HTTPError, URLError, TimeoutError, OSError, ValueError):
+                continue
+            if match and normalize_isbn13(match.get('isbn')) == isbn:
+                book['isbnMatched'] = True
+                book['imageSource'] = 'yes24'
+                book['imageFetchedAt'] = datetime.now(timezone.utc).isoformat()
+                book['coverUrl'] = match.get('coverUrl') or book.get('coverUrl', '')
+                book['sideCoverUrl'] = match.get('sideCoverUrl') or ''
+    return books
+
+
 @router.get('/books/search')
-def search_books(q: str = Query(min_length=2, max_length=100)):
+def search_books(q: str = Query(min_length=2, max_length=100), search_type: str = Query(default='title', pattern='^(title|author|isbn)$'), page: int = 1, page_size: int = 10):
     query=q.strip()
-    if len(query)<2: raise HTTPException(422,'책 제목을 두 글자 이상 입력해 주세요.')
+    if len(query)<2: raise HTTPException(422,'검색어를 두 글자 이상 입력해 주세요.')
+    isbn = valid_isbn(query)
+    # Preserve legacy calls without search_type by inferring valid ISBNs.
+    if search_type == 'title' and isbn:
+        search_type = 'isbn'
+    search_query = (isbn10_to_isbn13(isbn) if len(isbn) == 10 else isbn) if search_type == 'isbn' and isbn else query
+    if search_type == 'isbn' and not isbn:
+        return {'provider':None,'fallback':False,'results':[],'message':'ISBN 형식 또는 체크디짓을 확인해 주세요.'}
+    if search_type == 'author' and len(search_query) < 2:
+        raise HTTPException(422,'저자명을 입력해 주세요.')
+    if page < 1 or page_size < 1 or page_size > 100:
+        raise HTTPException(422, '페이지는 1 이상, 페이지 크기는 1~100으로 지정해 주세요.')
     errors=[]
-    if os.getenv('YES24_API_KEY','').strip():
+    if search_type == 'isbn':
+        nl_results = []
         try:
-            results=yes24_books(query)
-            if results: return {'provider':'yes24','fallback':False,'results':results}
-        except (HTTPError,URLError,TimeoutError,ValueError) as exc:
-            errors.append(f'YES24 검색 오류: {exc}')
+            if os.getenv('NLK_OPENAPI_KEY', '').strip():
+                nl_results = nl_books(search_query, 'isbn') if page == 1 and page_size == 10 else nl_books(search_query, 'isbn', page, page_size)
+                for book in nl_results:
+                    book['isbn'] = isbn_to_isbn13(book.get('isbn', ''))
+                nl_results = [book for book in nl_results if book.get('isbn') == search_query]
+        except (HTTPError, URLError, OSError, ValueError, ElementTree.ParseError):
+            errors.append('국립중앙도서관 ISBN 검색에 실패했어요.')
+        if nl_results:
+            return {'provider': 'national-library', 'fallback': False,
+                    'results': add_yes24_spine_images(nl_results, search_query), 'page': page,
+                    'has_more': len(nl_results) == page_size, 'message': ''}
+        try:
+            yes_results = yes24_books(search_query, page, page_size) if os.getenv('YES24_API_KEY', '').strip() else []
+            yes_results = [book for book in yes_results if isbn_to_isbn13(book.get('isbn', '')) == search_query]
+            if yes_results:
+                return {'provider': 'yes24', 'fallback': True, 'results': yes_results, 'page': page,
+                        'has_more': False, 'message': ''}
+        except (HTTPError, URLError, OSError, ValueError, ElementTree.ParseError):
+            errors.append('YES24 ISBN 검색에 실패했어요.')
+        return {'provider': 'national-library' if not errors else None, 'fallback': True,
+                'results': [], 'page': page, 'has_more': False,
+                'message': '검색 결과가 없어요.' if not errors else 'ISBN 검색을 불러오지 못했어요.'}
+    yes_results = []
+    if search_type != 'isbn' and os.getenv('YES24_API_KEY', '').strip():
+        try:
+            yes_results = yes24_books(search_query, page, page_size)
+        except (HTTPError, URLError, OSError, ValueError, ElementTree.ParseError):
+            errors.append('YES24 검색에 실패했어요.')
     if os.getenv('NLK_OPENAPI_KEY','').strip():
         try:
-            results=nl_books(query)
-            if results: return {'provider':'national-library','fallback':True,'results':results}
-        except (HTTPError,URLError,TimeoutError,ValueError,ElementTree.ParseError) as exc:
-            errors.append(f'국립중앙도서관 검색 오류: {exc}')
-    if not os.getenv('NLK_OPENAPI_KEY','').strip() and not os.getenv('YES24_API_KEY','').strip():
-        return {'provider':None,'fallback':False,'results':[],'message':'검색 API 키를 .env에 입력하면 사용할 수 있어요.'}
-    return {'provider':None,'fallback':False,'results':[],'message':'검색 결과를 불러오지 못했어요. '+(' · '.join(errors) if errors else '다른 제목으로 다시 검색해 주세요.')}
+            nl_results = nl_books(search_query, search_type) if page == 1 and page_size == 10 else nl_books(search_query, search_type, page, page_size)
+            if search_type == 'isbn':
+                for book in nl_results: book['isbn'] = isbn_to_isbn13(book.get('isbn', ''))
+                nl_results = [book for book in nl_results if book.get('isbn') == search_query]
+            results = yes_results + nl_results
+            seen = set()
+            deduped = []
+            for book in results:
+                isbn13 = isbn_to_isbn13(book.get('isbn', ''))
+                if isbn13:
+                    identity = ('isbn', isbn13)
+                elif book.get('recordId') and book.get('source') == '국립중앙도서관':
+                    identity = ('nlk-record', book['recordId'])
+                else:
+                    # Without an ISBN there is no reliable edition identity.
+                    identity = ('unidentified', len(deduped))
+                if identity not in seen:
+                    seen.add(identity)
+                    deduped.append(book)
+            norm = lambda value: re.sub(r'\s+', '', clean_api_text(value)).casefold()
+            if search_type == 'title':
+                deduped.sort(key=lambda b: norm(b.get('title')) != norm(query))
+            elif search_type == 'author':
+                deduped.sort(key=lambda b: norm(b.get('author')) != norm(query))
+            # If YES24 already filled this page, keep its relevance-ranked page. Otherwise
+            # append NLK supplements; ISBN-distinct editions remain separate results.
+            if deduped:
+                return {'provider':'yes24' if yes_results else 'national-library',
+                        'fallback': not bool(yes_results), 'results':deduped,
+                        'page':page, 'has_more':len(yes_results) >= page_size or len(nl_results) >= page_size,
+                        'message':''}
+        except (HTTPError,URLError,OSError,ValueError,ElementTree.ParseError):
+            errors.append('국립중앙도서관 보조 검색에도 실패했어요.')
+    if yes_results:
+        norm = lambda value: re.sub(r'\s+', '', clean_api_text(value)).casefold()
+        if search_type == 'title': yes_results.sort(key=lambda b: norm(b.get('title')) != norm(query))
+        if search_type == 'author': yes_results.sort(key=lambda b: norm(b.get('author')) != norm(query))
+        return {'provider':'yes24','fallback':False,'results':yes_results,'page':page,
+                'has_more':len(yes_results) >= page_size,'message':''}
+    return {'provider':None,'fallback':True,'results':[],'page':page,'has_more':False,
+            'message':'검색 결과가 없어요. 직접 도서 정보를 입력해 등록할 수 있어요.' if not errors else '검색 서비스를 불러오지 못했어요.'}
 
 
 @router.get('/books/isbn/{isbn}')
 def lookup_book_by_isbn(isbn: str):
     normalized = re.sub(r'[\s-]', '', isbn).upper()
-    if not re.fullmatch(r'\d{13}', normalized):
+    normalized = normalize_isbn13(normalized)
+    if not normalized:
         raise HTTPException(422, '13자리 ISBN을 입력해 주세요.')
     if not os.getenv('YES24_API_KEY', '').strip():
         raise HTTPException(503, 'YES24 API 키를 설정해 주세요.')
