@@ -134,6 +134,14 @@ function PrinterMark({ variant }: { variant: number }) {
         </svg>
     );
 }
+function isPlaceholderSpine(url: string) {
+    try {
+        const path = decodeURIComponent(new URL(url).pathname);
+        return /(?:^|[/_.-])(?:no[_-]?image|no[_-]?img|no[_-]?cover|no[_-]?photo|placeholder|image[_-]?ready|default[_-]?(?:image|cover|spine))(?:[/_.-]|$)/i.test(path);
+    } catch {
+        return true;
+    }
+}
 function BookSpine({ book, onSelect }: { book: Book; onSelect: (book: Book) => void }) {
     const [sideCoverFailed, setSideCoverFailed] = useState(false);
     const [sideCoverRatio, setSideCoverRatio] = useState<number | null>(null);
@@ -173,7 +181,8 @@ function BookSpine({ book, onSelect }: { book: Book; onSelect: (book: Book) => v
             : '0.7',
         '--title-size': `${titleSize}rem`,
     } as CSSProperties;
-    const hasSideCover = Boolean(book.sideCoverUrl) && !sideCoverFailed;
+    const hasSideCover = Boolean(book.sideCoverUrl) && !isPlaceholderSpine(book.sideCoverUrl) &&
+        book.sideCoverUrl !== book.coverUrl && !sideCoverFailed;
     return (
         <button
             className='bookSpine'
@@ -192,6 +201,10 @@ function BookSpine({ book, onSelect }: { book: Book; onSelect: (book: Book) => v
                     referrerPolicy='no-referrer'
                     onLoad={(event) => {
                         const { naturalWidth, naturalHeight } = event.currentTarget;
+                        if (!naturalWidth || !naturalHeight || naturalWidth / naturalHeight > 0.5) {
+                            setSideCoverFailed(true);
+                            return;
+                        }
                         if (naturalWidth > 0 && naturalHeight > 0) {
                             setSideCoverRatio(naturalWidth / naturalHeight);
                             setSideCoverNaturalHeight(naturalHeight);
