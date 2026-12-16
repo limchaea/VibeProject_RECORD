@@ -9,7 +9,7 @@ from unittest import IsolatedAsyncioTestCase
 from unittest.mock import patch
 from . import storage
 from .accounts import COOKIE, _auth_attempts
-from .demo import BOOKS, KST
+from .demo import API_BOOKS, BOOKS, KST
 from .main import app
 class Browser:
     def __init__(self):
@@ -57,6 +57,16 @@ class ReadingArchiveTests(IsolatedAsyncioTestCase):
         self.assertEqual(status, 200, payload)
         self.assertEqual(headers[b'cache-control'], b'private, no-store')
         return payload
+    async def test_isbn_remains_internal_book_metadata(self):
+        await self.get_workspace()
+        status, created, _ = await self.reader.call('POST', 'books', {
+            'title': 'ISBN 유지 테스트', 'author': '테스트 저자', 'isbn': '9780306406157',
+        })
+        self.assertEqual(status, 201, created)
+        self.assertEqual(created['isbn'], '9780306406157')
+        workspace = await self.get_workspace()
+        saved = next(book for book in workspace['books'] if book['id'] == created['id'])
+        self.assertEqual(saved['isbn'], '9780306406157')
     async def test_guest_demo_shelf_is_personal_and_persistent(self):
         start_day = datetime.now(KST).date().isoformat()
         status, demo, headers = await self.reader.call('GET', 'workspace', scheme='https')
@@ -64,7 +74,8 @@ class ReadingArchiveTests(IsolatedAsyncioTestCase):
         for attr in (b'HttpOnly', b'SameSite=lax', b'Secure'):
             self.assertIn(attr, headers[b'set-cookie'])
         self.assertTrue(demo['user']['isGuest'] and demo['user']['isDemo'])
-        self.assertEqual([b['title'] for b in demo['books']], [b[0] for b in BOOKS])
+        expected_titles = [API_BOOKS.get(book[0], {}).get('title') or book[0] for book in BOOKS]
+        self.assertEqual([b['title'] for b in demo['books']], expected_titles)
         self.assertEqual([b['design'] for b in demo['books']], list(range(12)))
         self.assertEqual(len(demo['entries']), 3)
         self.assertTrue(all(e['isDemo'] and e['kind'] != 'quote' for e in demo['entries']))
