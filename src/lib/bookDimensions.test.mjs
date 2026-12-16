@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveDimensions, shelfRows, shelfScale, editionCandidates } from './bookDimensions.ts';
 import { fitCrop, resizeFitted } from './imageCrop.ts';
-import { slotGeometry, requiredOffset, packShelf } from './shelfPlacement.ts';
+import { slotGeometry, requiredOffset, packShelf, shelfTilts, TILT_GROUP_SIZE } from './shelfPlacement.ts';
 
 test('same edition shares dimensions independently of images and crops', () => {
     const books = [
@@ -47,6 +47,29 @@ test('shelf placement packs upright and leaning faces against the same baseline'
     assert.ok(rows[1] === undefined);
     assert.ok(rows[0][1].x + tilted.width <= 55);
     assert.equal(packShelf([straight, straight], s => s, 40, 1).length, 2);
+});
+
+test('grouped tilts stay within bounds and both directions rest on the shelf', () => {
+    const ids = Array.from({ length: 17 }, (_, i) => i + 1);
+    const tilts = shelfTilts(ids, 123);
+    assert.deepEqual(tilts, shelfTilts(ids, 123));
+    assert.notDeepEqual(tilts, shelfTilts(ids, 456));
+    for (let i = 0; i < ids.length; i += TILT_GROUP_SIZE) {
+        const count = ids.slice(i, i + TILT_GROUP_SIZE).filter(id => tilts.has(id)).length;
+        assert.ok(count >= 1 && count <= 2);
+    }
+    for (const angle of tilts.values()) {
+        assert.ok(Math.abs(angle) >= 3 && Math.abs(angle) <= 12);
+        const slot = slotGeometry(20, 200, angle);
+        assert.ok(Math.abs(Math.max(...slot.polygon.map(p => p.y))) < 1e-8);
+        assert.ok(Math.abs(Math.min(...slot.polygon.map(p => p.x))) < 1e-8);
+    }
+    const slots = [12, -12, -8, 0, 7].map(a => slotGeometry(20, 200, a));
+    const [row] = packShelf(slots, s => s, 1000, 1);
+    for (let i = 1; i < row.length; i++) {
+        for (let j = 0; j < i; j++)
+            assert.ok(row[i].x - row[j].x >= requiredOffset(row[j].slot, row[i].slot) + 1 - 1e-8);
+    }
 });
 
 test('common scale fits height and rows wrap without compressing books', () => {

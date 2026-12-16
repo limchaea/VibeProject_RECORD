@@ -1,14 +1,40 @@
 type Point = { x: number; y: number };
 
-export function slotGeometry(width: number, height: number, tilted: boolean) {
-    const angle = tilted ? -2 : 0;
+export const TILT_GROUP_SIZE = 7;
+
+export function shelfTilts(ids: number[], seed: number) {
+    let state = seed >>> 0;
+    const random = () => {
+        state = (state + 0x6D2B79F5) >>> 0;
+        let n = Math.imul(state ^ (state >>> 15), 1 | state);
+        n ^= n + Math.imul(n ^ (n >>> 7), 61 | n);
+        return ((n ^ (n >>> 14)) >>> 0) / 4294967296;
+    };
+    const tilts = new Map<number, number>();
+    for (let start = 0; start < ids.length; start += TILT_GROUP_SIZE) {
+        const group = ids.slice(start, start + TILT_GROUP_SIZE);
+        const count = Math.min(group.length, random() < .5 ? 1 : 2);
+        for (let i = 0; i < count; i++) {
+            const index = i + Math.floor(random() * (group.length - i));
+            [group[i], group[index]] = [group[index], group[i]];
+            tilts.set(group[i], (random() < .5 ? -1 : 1) * (3 + random() * 9));
+        }
+    }
+    return tilts;
+}
+
+export function slotGeometry(width: number, height: number, tilted: boolean | number) {
+    const angle = typeof tilted === 'number' ? tilted : tilted ? -2 : 0;
     const radians = angle * Math.PI / 180, sin = Math.sin(radians), cos = Math.cos(radians);
-    const minX = Math.min(0, height * sin), minY = Math.min(0, width * sin - height * cos);
-    const left = -minX;
-    // Coordinates relative to the lowest point on the shelf, with y increasing downwards.
-    const point = (x: number, y: number): Point => ({ x: left + x * cos - y * sin, y: x * sin + y * cos });
-    return { width: width * cos - minX, height: -minY, left, top: -minY - height, angle,
-        polygon: [point(0, 0), point(width, 0), point(width, -height), point(0, -height)] };
+    const pivot = angle > 0 ? width : 0;
+    const rotate = (x: number, y: number): Point => ({
+        x: (x - pivot) * cos - y * sin, y: (x - pivot) * sin + y * cos,
+    });
+    const corners = [rotate(0, 0), rotate(width, 0), rotate(width, -height), rotate(0, -height)];
+    const minX = Math.min(...corners.map(p => p.x)), maxX = Math.max(...corners.map(p => p.x));
+    const minY = Math.min(...corners.map(p => p.y));
+    return { width: maxX - minX, height: -minY, left: -minX - pivot, top: -minY - height, angle,
+        polygon: corners.map(p => ({ x: p.x - minX, y: p.y })) };
 }
 type Slot = ReturnType<typeof slotGeometry>;
 

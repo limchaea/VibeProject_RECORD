@@ -5,7 +5,7 @@ import type { Book } from '../../../types';
 import { bookImageCandidates, highResolutionBookImage, imageCrop } from '../../../lib/bookImages';
 import { CroppedImage } from '../../../components/CroppedImage';
 import { resolveDimensions, shelfScale } from '../../../lib/bookDimensions';
-import { packShelf, slotGeometry } from '../../../lib/shelfPlacement';
+import { packShelf, shelfTilts, slotGeometry } from '../../../lib/shelfPlacement';
 const SHELF_GAP = 1;
 const ink = [
     '#f4efe2',
@@ -125,9 +125,10 @@ function PrinterMark({ variant }: { variant: number }) {
     );
 }
 type ImageSize = { width: number; height: number };
-function BookSpine({ book, onSelect, width, height, coverWidth, margin, spineUrl, coverUrl, onImageSize, onImageError, onPreviewChange }: {
+function BookSpine({ book, onSelect, width, height, coverWidth, margin, tilt, spineUrl, coverUrl, onImageSize, onImageError, onPreviewChange }: {
     book: Book; onSelect: (book: Book) => void; width: number; height: number; margin: number;
     coverWidth: number;
+    tilt: number;
     spineUrl?: string; coverUrl?: string; onImageSize: (url: string, size: ImageSize) => void; onImageError: (url: string) => void;
     onPreviewChange: (key: string, active: boolean) => void;
 }) {
@@ -175,7 +176,13 @@ function BookSpine({ book, onSelect, width, height, coverWidth, margin, spineUrl
         observer.observe(slot);
         return () => { observer.disconnect(); if (image) image.onload = null; };
     }, [coverUrl, onImageSize]);
-    const slot = slotGeometry(width, height, design === 6);
+    const slot = slotGeometry(width, height, tilt);
+    // Project both faces at the open angle using the button's 460px perspective.
+    const angle = 8 * Math.PI / 180;
+    const openGutter = 6;
+    const openLeft = width * Math.sin(angle) + openGutter * (1 + width * Math.cos(angle) / 460);
+    const openWidth = (openLeft + coverWidth * Math.cos(angle)) /
+        (1 + coverWidth * Math.sin(angle) / 460) + openGutter;
     const titleParts = width < 32 ? [book.title] : titleColumns(book.title);
     const titleFit = Math.min(width * .7, (height - 30) / Math.max(1, Math.ceil(book.title.length / (width >= 32 ? 2 : 1))), 24);
     const titleSize =
@@ -195,8 +202,10 @@ function BookSpine({ book, onSelect, width, height, coverWidth, margin, spineUrl
     } as CSSProperties;
     const hasSideCover = Boolean(spineUrl);
     function revealCover() { setCoverRequested(true); }
-    return <span ref={slotRef} className='bookSpineSlot' data-hovered={hovered || undefined} style={{ height: slot.height, marginLeft: margin,
-        '--closed-width': `${slot.width}px`, '--open-width': `${width + coverWidth}px`,
+    return <span ref={slotRef} className='bookSpineSlot' data-hovered={hovered || undefined} style={{ height: slot.height,
+        '--packed-margin': `${margin}px`, '--book-origin': tilt > 0 ? 'right bottom' : 'left bottom',
+        '--closed-width': `${slot.width}px`, '--open-width': `${openWidth}px`,
+        '--open-left': `${openLeft}px`,
         '--spine-width': `${width}px`, '--cover-width': `${coverWidth}px`,
         '--book-left': `${slot.left}px`, '--book-top': `${slot.top}px`, '--book-angle': `${slot.angle}deg`,
     } as CSSProperties}
@@ -327,6 +336,9 @@ export default function BookShelf({
         setFailedImages(old => old.has(url) ? old : new Set([...old, url]));
     }
     const [layout, setLayout] = useState({ width: 800, height: 220, padding: 28 });
+    // A fresh seed on each shelf mount keeps the arrangement stable through renders.
+    const [tiltSeed] = useState(() => Math.floor(Math.random() * 4294967296));
+    const tilts = useMemo(() => shelfTilts(allBooks.map(b => b.id), tiltSeed), [allBooks, tiltSeed]);
     useLayoutEffect(() => {
         const el = wrapper.current;
         if (!el) return;
@@ -347,13 +359,13 @@ export default function BookShelf({
     const available = Math.max(1, layout.width - layout.padding * 2);
     const rotatedMax = Math.max(210, ...allBooks.map(b => {
         const d = dimensions.get(b.id)!;
-        return slotGeometry(d.thicknessMm, d.coverHeightMm, b.design % 12 === 6).height;
+        return slotGeometry(d.thicknessMm, d.coverHeightMm, tilts.get(b.id) ?? 0).height;
     }));
     const scale = Math.min(shelfScale(dimensions.values(), Math.max(0, layout.height - 28)),
         Math.max(0, layout.height - 28) / rotatedMax,
         available / Math.max(1, ...allBooks.map(b => {
             const d = dimensions.get(b.id)!;
-            return slotGeometry(d.thicknessMm, d.coverHeightMm, b.design % 12 === 6).width;
+            return slotGeometry(d.thicknessMm, d.coverHeightMm, tilts.get(b.id) ?? 0).width;
         })));
     const display = new Map(allBooks.map(book => {
         const d = dimensions.get(book.id)!;
@@ -370,12 +382,12 @@ export default function BookShelf({
         const spineDisplayHeight = Math.min(maxBookHeight, d.thicknessMm * scale / spineRatio);
         const coverDisplayHeight = Math.min(maxBookHeight, d.coverWidthMm * scale / coverRatio);
         const commonHeight = Math.min(spineDisplayHeight, coverDisplayHeight, maxBookHeight,
-            available / (spineRatio + coverRatio + (book.design % 12 === 6 ? Math.sin(2 * Math.PI / 180) : 0)));
+            available / (spineRatio + coverRatio + Math.abs(Math.sin((tilts.get(book.id) ?? 0) * Math.PI / 180))));
         return [book.id, { url, coverUrl, width: commonHeight * spineRatio, coverWidth: commonHeight * coverRatio, height: commonHeight }];
     }));
     const rows = packShelf(books, b => {
         const d = display.get(b.id)!;
-        return slotGeometry(d.width, d.height, b.design % 12 === 6);
+        return slotGeometry(d.width, d.height, tilts.get(b.id) ?? 0);
     }, available, SHELF_GAP);
     return (
         <div
@@ -389,7 +401,7 @@ export default function BookShelf({
                 <div className='bookRow'>
                     {row.map(({ item: book, margin }) => (
                         <BookSpine key={book.id} book={book} onSelect={onSelect}
-                            margin={margin}
+                            margin={margin} tilt={tilts.get(book.id) ?? 0}
                             width={display.get(book.id)!.width} height={display.get(book.id)!.height}
                             coverWidth={display.get(book.id)!.coverWidth}
                             spineUrl={display.get(book.id)!.url} coverUrl={display.get(book.id)!.coverUrl}
