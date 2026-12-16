@@ -1099,6 +1099,49 @@
 .recordDropdownMenu button:is(:hover, .is-active, [aria-selected='true']) {
     background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
 }
+
+.workspaceModal .modalBody:has(.bookSearchPanel) {
+    padding-top: 16px;
+}
+.workspaceModal .bookSearchPanel {
+    padding-top: 16px;
+    min-width: 0;
+}
+.workspaceModal .bookSearchPanel .modalEyebrow {
+    padding-top: 0;
+}
+.workspaceModal .bookSearchPanel > div:first-child p:last-child {
+    font-size: 12px;
+}
+.workspaceModal .bookSearchForm {
+    align-items: center;
+    min-width: 0;
+    gap: 12px;
+}
+.workspaceModal .bookSearchForm .recordSelect {
+    flex: 0 0 100px;
+    width: 100px;
+    min-width: 100px;
+    max-width: 100px;
+}
+.workspaceModal .bookSearchForm .recordSelectTrigger {
+    font-size: 12px;
+    height: 42px;
+}
+.recordDropdownMenu[id^='book-lookup-type-menu-'],
+.recordDropdownMenu[id^='book-lookup-type-menu-'] button {
+    font-size: 12px;
+}
+.workspaceModal .bookSearchForm input {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 42px;
+}
+.workspaceModal .bookSearchForm .modalButton {
+    flex: 0 0 auto;
+    min-width: 64px;
+    height: 42px;
+}
 .selectWrap .recordSelectTrigger {
     min-height: 0;
     padding: 0;
@@ -1186,6 +1229,14 @@
 }
 .workspaceModalBookDetail .modalBookFacts dd {
     min-height: 1.4em;
+}
+.workspaceModalBookDetail .modalBookFactEmpty {
+    visibility: hidden;
+}
+@media (max-width: 420px) {
+    .workspaceModalBookDetail .modalBookFactEmpty {
+        display: none;
+    }
 }
 .workspaceModalBookDetail .modalBookProgressValues {
     display: flex;

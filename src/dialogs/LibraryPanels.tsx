@@ -129,7 +129,7 @@ function BookSearchPanel({
                 <p>YES24에서 먼저 찾고, 부족한 결과는 국립중앙도서관에서 보완해요.</p>
             </div>
             <div className='bookSearchForm'>
-                <RecordSelect aria-label='Search type' value={searchType}
+                <RecordSelect id='book-lookup-type' aria-label='Search type' value={searchType}
                     onChange={(event) => setSearchType(event.target.value as 'title' | 'author' | 'isbn')}>
                     <option value='title'>도서명</option>
                     <option value='author'>저자명</option>
@@ -137,6 +137,7 @@ function BookSearchPanel({
                 </RecordSelect>
                 <input
                     aria-label='Search books'
+                    data-modal-focus
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder={searchType === 'isbn' ? 'ISBN-10 또는 ISBN-13' : searchType === 'author' ? '저자명 입력' : '도서명 입력'}
@@ -299,10 +300,16 @@ export function BookDetail({
         ['Pages', Number.isFinite(book.totalPages) && book.totalPages > 0 ? `${book.totalPages.toLocaleString('en-US')} pages` : ''],
         ['URL', book.url],
     ];
+    const hasProfileValue = (value: string | number | null | undefined) =>
+        value != null && (typeof value !== 'string' || value.trim() !== '');
+    const visibleProfile = profile.filter((_, index) => {
+        const rowStart = index - index % 2;
+        return hasProfileValue(profile[rowStart][1]) || hasProfileValue(profile[rowStart + 1]?.[1]);
+    });
     const hasTotalPages = Number.isFinite(book.totalPages) && book.totalPages > 0;
     const progressPage = hasTotalPages ? Math.max(0, Math.min(Number.isFinite(latestPage) ? latestPage ?? 0 : 0, book.totalPages)) : 0;
     const progressPercent = hasTotalPages
-        ? Math.round((progressPage / book.totalPages) * 100)
+        ? progressPage >= book.totalPages ? 100 : Math.min(99, Math.round((progressPage / book.totalPages) * 100))
         : 0;
     const addRecord = () => {
         if (
@@ -330,8 +337,9 @@ export function BookDetail({
                         <div className='modalBookInfoSection'>
                             <h4>Book Info.</h4>
                             <dl className='modalBookFacts'>
-                                {profile.map(([label, value]) => (
-                                    <div key={label}>
+                                {visibleProfile.map(([label, value]) => {
+                                    const hide = ['Translator', 'Series', 'Language'].includes(label) && !hasProfileValue(value);
+                                    return <div key={label} className={hide ? 'modalBookFactEmpty' : undefined} aria-hidden={hide || undefined}>
                                         <dt>{label}</dt>
                                         <dd>
                                             {label === 'URL' && typeof value === 'string' && value ? (
@@ -342,8 +350,8 @@ export function BookDetail({
                                                 value ?? ''
                                             )}
                                         </dd>
-                                    </div>
-                                ))}
+                                    </div>;
+                                })}
                             </dl>
                         </div>
                     <section className='modalBookLog' aria-label='Book Log'>
@@ -1011,16 +1019,38 @@ export function BookEditor({
     const categories = [...categoryOptions, ...books.map(b => b.category).filter(Boolean)];
     const genres = [...genreOptions, ...books.map(b => b.genre).filter(Boolean)];
     const [editorTab, setEditorTab] = useState<'info' | 'log'>('info');
+    const alreadyComplete = Boolean(book?.totalPages && (book.currentPage ?? 0) >= book.totalPages);
+    const [readingStatus, setReadingStatus] = useState(book?.status ?? 'planned');
+    const [finished, setFinished] = useState(book?.finished ?? false);
+    function changeReadingStatus(status: typeof readingStatus) {
+        setReadingStatus(status);
+        setFinished(status === 'finished');
+        if (status !== 'reading' || readingStatus === 'reading') return;
+        const today = new Date();
+        const year = formRef.current?.elements.namedItem('year');
+        const start = formRef.current?.elements.namedItem('startDate');
+        if (year instanceof HTMLInputElement) year.value = String(today.getFullYear());
+        if (start instanceof HTMLInputElement) {
+            const month = String(today.getMonth() + 1).padStart(2, '0');
+            const day = String(today.getDate()).padStart(2, '0');
+            start.value = `${today.getFullYear()}-${month}-${day}`;
+        }
+    }
     const [progress, setProgress] = useState(() =>
         book?.totalPages
-            ? Math.min(100, Math.round(((book.currentPage ?? 0) / book.totalPages) * 100))
+            ? alreadyComplete ? 100 : Math.min(99, Math.round(((book.currentPage ?? 0) / book.totalPages) * 100))
             : 0,
     );
     function refreshProgress() {
         const form = formRef.current;
         const total = Number(new FormData(form ?? undefined).get('totalPages')) || 0;
         const current = Number(new FormData(form ?? undefined).get('currentPage')) || 0;
-        setProgress(total ? Math.min(100, Math.round((current / total) * 100)) : 0);
+        const complete = total > 0 && current >= total;
+        setProgress(total > 0 ? complete ? 100 : Math.min(99, Math.round((current / total) * 100)) : 0);
+        if (complete) {
+            setReadingStatus('finished');
+            setFinished(true);
+        }
     }
     async function applySearchResult(searchResult: ApiBookResult) {
         const result = searchResult;
@@ -1056,6 +1086,7 @@ export function BookEditor({
                 field.value = value;
             }
         }
+        refreshProgress();
         setSearchedCover(result.coverUrl || '');
         setSearchedSideCover(result.sideCoverUrl || '');
         const fields: DimensionField[] = ['coverWidthMm', 'coverHeightMm', 'thicknessMm'];
@@ -1099,7 +1130,7 @@ export function BookEditor({
             publisher: read('publisher').trim(),
             category: read('category').trim(),
             genre: read('genre').trim(),
-            status: read('status'),
+            status: totalPages > 0 && Number(read('currentPage')) >= totalPages ? 'finished' : read('status'),
             description: read('description').trim(),
             design: book?.design ?? 0,
             translator: read('translator').trim(),
@@ -1114,6 +1145,7 @@ export function BookEditor({
             endDate: read('endDate'),
             rating: read('rating') ? Number(read('rating')) : 0,
             finished:
+                (totalPages > 0 && Number(read('currentPage')) >= totalPages) ||
                 read('status') === 'finished' ||
                 (event.currentTarget.querySelector<HTMLInputElement>('[name="finished"]')
                     ?.checked ??
@@ -1160,7 +1192,6 @@ export function BookEditor({
                     defaultValue={book?.title}
                     maxLength={250}
                     required
-                    focus
                 />
                 <div
                     className='modalSegments modalEditorTabs'
@@ -1318,7 +1349,11 @@ export function BookEditor({
                                     <RecordSelect
                                         {...props}
                                         aria-label='Status'
-                                        defaultValue={book?.status ?? 'planned'}>
+                                        value={readingStatus}
+                                        onChange={e => {
+                                            const status = e.target.value as typeof readingStatus;
+                                            changeReadingStatus(status);
+                                        }}>
                                         <option value='planned'>Wish</option>
                                         <option value='reading'>Reading</option>
                                         <option value='finished'>Done</option>
@@ -1425,7 +1460,12 @@ export function BookEditor({
                             <input
                                 type='checkbox'
                                 name='finished'
-                                defaultChecked={book?.finished}
+                                checked={finished}
+                                onChange={e => {
+                                    setFinished(e.target.checked);
+                                    if (e.target.checked) setReadingStatus('finished');
+                                    else if (readingStatus === 'finished') changeReadingStatus('reading');
+                                }}
                             />
                         </label>
                         <label className='modalPropertyRow'>
