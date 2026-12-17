@@ -118,6 +118,32 @@
 .modalButton:hover:not(:disabled) {
     background: var(--color-bg, #f2f5f8);
 }
+.modalButton.modalGoogleButton {
+    gap: 10px;
+    padding: 7px 12px;
+    border: 1px solid #747775;
+    border-radius: 20px;
+    background: #fff;
+    color: #1f1f1f;
+    font-family: 'Google Sans', Arial, sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+}
+.modalButton.modalGoogleButton img {
+    display: block;
+    flex: 0 0 20px;
+}
+.modalButton.modalGoogleButton:hover:not(:disabled) {
+    background: #f2f6fc;
+}
+:where([data-theme='dark'], .dark) .modalButton.modalGoogleButton {
+    background: #131314;
+    border-color: #8e918f;
+    color: #e3e3e3;
+}
+:where([data-theme='dark'], .dark) .modalButton.modalGoogleButton:hover:not(:disabled) {
+    background: #292a2d;
+}
 .modalClose:disabled,
 .modalButton:disabled,
 .modalSegments button:disabled {

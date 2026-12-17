@@ -15,9 +15,11 @@ from .main import app
 class Browser:
     def __init__(self):
         self.token = ''
-    async def call(self, method, path, payload=None, *, origin=None, scheme='http'):
+    async def call(self, method, path, payload=None, *, origin=None, scheme='http', authorization=None):
         body = b'' if payload is None else json.dumps(payload).encode()
         headers = [(b'host', b'app.test')]
+        if authorization:
+            headers.append((b'authorization', authorization.encode()))
         if payload is not None:
             headers.append((b'content-type', b'application/json'))
         if self.token:

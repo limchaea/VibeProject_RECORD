@@ -10,10 +10,12 @@ from threading import Lock
 from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 if __package__:
+    from .firebase_auth import verify_bearer
     from .demo import seed_demo
     from .schemas import LoginInput, SignupInput
     from .storage import db_connection
 else:
+    from firebase_auth import verify_bearer
     from demo import seed_demo
     from schemas import LoginInput, SignupInput
     from storage import db_connection
@@ -80,6 +82,17 @@ def revoke_session(conn: sqlite3.Connection, request: Request) -> None:
     if digest:
         conn.execute('DELETE FROM sessions WHERE token_hash = ?', (digest,))
 def lookup_user(conn: sqlite3.Connection, request: Request) -> sqlite3.Row | None:
+    claims = verify_bearer(request)
+    if claims is not None:
+        user = conn.execute('SELECT * FROM users WHERE firebase_uid = ? AND is_guest = 0',
+                            (claims['uid'],)).fetchone()
+        if user is None:
+            raise HTTPException(401, '서재 계정을 먼저 연결해 주세요.')
+        return user
+    return lookup_cookie_user(conn, request)
+
+
+def lookup_cookie_user(conn: sqlite3.Connection, request: Request) -> sqlite3.Row | None:
     digest = read_token_hash(request)
     if not digest:
         return None
@@ -87,8 +100,11 @@ def lookup_user(conn: sqlite3.Connection, request: Request) -> sqlite3.Row | Non
         WHERE s.token_hash = ? AND s.expires_at > ?''', (digest, int(time.time()))).fetchone()
 def user_json(user: sqlite3.Row) -> dict:
     guest = bool(user['is_guest'])
-    return {'id': user['id'], 'name': user['name'], 'email': user['email'] or '',
-            'isGuest': guest, 'isDemo': guest}
+    result = {'id': user['id'], 'name': user['name'], 'email': user['firebase_email'] or user['email'] or '',
+              'isGuest': guest, 'isDemo': guest}
+    if user['firebase_uid']:
+        result['firebaseUid'] = user['firebase_uid']
+    return result
 
 
 def require_user(request: Request, conn: DB) -> sqlite3.Row:
@@ -124,7 +140,8 @@ def signup(data: SignupInput, request: Request, response: Response, conn: DB):
 @router.post('/auth/login')
 def login(data: LoginInput, request: Request, response: Response, conn: DB):
     limit_auth(request, data.email)
-    user = conn.execute('SELECT * FROM users WHERE email = ? AND is_guest = 0', (data.email,)).fetchone()
+    user = conn.execute('SELECT * FROM users WHERE email = ? AND is_guest = 0 AND firebase_uid IS NULL',
+                        (data.email,)).fetchone()
     if not verify_password(data.password, user['password_hash'] if user else None):
         raise HTTPException(401, '이메일 또는 비밀번호를 다시 확인해 주세요.')
     with conn:
@@ -138,3 +155,33 @@ def logout(request: Request, response: Response, conn: DB):
         revoke_session(conn, request)
     response.delete_cookie(COOKIE, **cookie_options(request))
     return {'ok': True}
+
+
+@router.post('/auth/firebase/session')
+def firebase_session(request: Request, response: Response, conn: DB):
+    claims = verify_bearer(request)
+    if claims is None:
+        raise HTTPException(401, 'Firebase 로그인이 필요해요.')
+    uid = claims['uid']
+    email = claims.get('email') if isinstance(claims.get('email'), str) else ''
+    name = claims.get('name') if isinstance(claims.get('name'), str) else ''
+    with conn:
+        conn.execute('BEGIN IMMEDIATE')
+        user = conn.execute('SELECT * FROM users WHERE firebase_uid = ?', (uid,)).fetchone()
+        if user is None:
+            # Legacy users require non-null credentials. These internal placeholders cannot
+            # authenticate through the legacy login endpoint or link by email.
+            internal_email = 'firebase-' + secrets.token_hex(24) + '@identity.invalid'
+            placeholder = secrets.token_hex(16) + ':' + secrets.token_hex(32)
+            cursor = conn.execute('''INSERT INTO users
+                (name, email, password_hash, is_guest, firebase_uid, firebase_email)
+                VALUES (?, ?, ?, 0, ?, ?)''',
+                ((name or email or 'Reader')[:80], internal_email, placeholder, uid, email))
+            user = conn.execute('SELECT * FROM users WHERE id = ?', (cursor.lastrowid,)).fetchone()
+        # Retain this browser's guest session for returning to its separate library.
+        # A previous signed-in legacy account must not reappear after Firebase logout.
+        previous = lookup_cookie_user(conn, request)
+        if previous is not None and not previous['is_guest']:
+            revoke_session(conn, request)
+            response.delete_cookie(COOKIE, **cookie_options(request))
+    return {'user': user_json(user)}

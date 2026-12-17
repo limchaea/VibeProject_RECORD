@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import type { Workspace } from '../types';
 import { controlIssues, formValues, TextField } from './shared';
 import type { ActionProps } from './shared';
+import { authMessage, emailSignIn, firebaseAuth, firebaseSignOut, googleSignIn } from '../lib/firebaseAuth';
 
 export default function AccountPanel({
     user,
@@ -14,6 +15,8 @@ export default function AccountPanel({
     mutate,
 }: ActionProps & { user: Workspace['user'] }) {
     const [signup, setSignup] = useState(false);
+    const [legacy, setLegacy] = useState(!firebaseAuth);
+    const [authBusy, setAuthBusy] = useState(false);
     const action = signup ? '회원가입' : '로그인';
 
     if (!user.isGuest)
@@ -40,8 +43,14 @@ export default function AccountPanel({
                     <button
                         className='modalButton modalPrimary'
                         type='button'
-                        disabled={busy}
-                        onClick={() => void mutate('POST', 'auth/logout')}>
+                        disabled={busy || authBusy}
+                        onClick={() => {
+                            if (!user.firebaseUid) { void mutate('POST', 'auth/logout'); return; }
+                            setAuthBusy(true);
+                            void firebaseSignOut().then(() => navigate(null))
+                                .catch(error => fail({ _form: authMessage(error) }))
+                                .finally(() => setAuthBusy(false));
+                        }}>
                         <Icon name='logout' size={16} />
                         {busy ? '로그아웃 중…' : '로그아웃'}
                     </button>
@@ -49,7 +58,7 @@ export default function AccountPanel({
             </>
         );
 
-    function submit(event: FormEvent<HTMLFormElement>) {
+    async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
         const read = formValues(event.currentTarget);
         const email = read('email').trim();
@@ -64,7 +73,20 @@ export default function AccountPanel({
         const body = signup
             ? { email, password, name: read('name').trim() || null }
             : { email, password };
-        void mutate('POST', signup ? 'auth/signup' : 'auth/login', body);
+        if (legacy) {
+            void mutate('POST', signup ? 'auth/signup' : 'auth/login', body);
+            return;
+        }
+        setAuthBusy(true);
+        fail({});
+        try {
+            await emailSignIn(email, password, signup, signup ? read('name').trim() : undefined);
+            navigate(null);
+        } catch (error) {
+            fail({ _form: authMessage(error) });
+        } finally {
+            setAuthBusy(false);
+        }
     }
 
     return (
@@ -73,9 +95,29 @@ export default function AccountPanel({
                 계정으로 로그인하면 개인 서재를 다시 열 수 있어요. 게스트 서재의 책과 기록은
                 계정으로 옮겨지지 않아요.
             </p>
+            {firebaseAuth && (
+                <div className='modalActions'>
+                    <button className='modalButton modalGoogleButton' type='button' disabled={busy || authBusy}
+                        onClick={() => {
+                            setAuthBusy(true);
+                            fail({});
+                            void googleSignIn().then(() => navigate(null))
+                                .catch(error => fail({ _form: authMessage(error) }))
+                                .finally(() => setAuthBusy(false));
+                        }}>
+                        <img src={`${import.meta.env.BASE_URL}artwork/google-g.png`} alt='' width='20' height='20' />
+                        Continue with Google
+                    </button>
+                    <button className='modalButton' type='button' disabled={busy || authBusy}
+                        onClick={() => { setLegacy(!legacy); setSignup(false); fail({}); }}>
+                        {legacy ? 'Firebase 계정 사용' : '기존 계정 로그인'}
+                    </button>
+                </div>
+            )}
+            {legacy && <p className='modalHint'>기존 SQLite 계정 로그인</p>}
             <div className='modalSegments' role='group' aria-label='계정 작업 선택'>
-                {[false, true].map((option) => (
-                    <button
+                {(legacy ? [false] : [false, true]).map((option) => (
+                            <button
                         key={String(option)}
                         type='button'
                         aria-pressed={option === signup}
@@ -91,7 +133,7 @@ export default function AccountPanel({
                 ))}
             </div>
             <form onSubmit={submit} noValidate>
-                <fieldset className='modalFields' disabled={busy}>
+                <fieldset className='modalFields' disabled={busy || authBusy}>
                     <TextField
                         label='이메일'
                         name='email'

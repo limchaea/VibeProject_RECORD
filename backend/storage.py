@@ -190,6 +190,12 @@ def init_db() -> None:
         for column, definition in additions.items():
             if column not in book_columns:
                 conn.execute(f'ALTER TABLE books ADD COLUMN {column} {definition}')
+        user_columns = {row['name'] for row in conn.execute('PRAGMA table_info(users)')}
+        if 'firebase_uid' not in user_columns:
+            conn.execute('ALTER TABLE users ADD COLUMN firebase_uid TEXT')
+        if 'firebase_email' not in user_columns:
+            conn.execute('ALTER TABLE users ADD COLUMN firebase_email TEXT')
+        conn.execute('CREATE UNIQUE INDEX IF NOT EXISTS users_firebase_uid ON users(firebase_uid) WHERE firebase_uid IS NOT NULL')
         # Keep the original entries table intact while creating editable structured copies.
         conn.execute('''INSERT OR IGNORE INTO sentences
             (owner_id, book_id, page, text, created_at, updated_at, legacy_entry_id)

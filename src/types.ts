@@ -107,7 +107,7 @@ export interface ReadingTracker extends Pick<Entry, 'place' | 'weather' | 'music
     updatedAt: string;
 }
 export interface Workspace {
-    user: { id: number; name: string; email: string; isGuest: boolean };
+    user: { id: number; name: string; email: string; isGuest: boolean; firebaseUid?: string | null };
     books: Book[];
     entries: Entry[];
     comments: BookComment[];

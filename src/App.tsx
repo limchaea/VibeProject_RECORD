@@ -29,6 +29,10 @@ export default function App() {
     const { dark, theme, choose, busy, message } = useTheme(data);
     const sectionName = sectionLabels[section];
     useEffect(() => {
+        setDialog(null);
+        setMenuOpen(false);
+    }, [data?.user.id]);
+    useEffect(() => {
         const follow = () => {
             setSection(currentSection());
             setMenuOpen(false);
