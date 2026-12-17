@@ -1,7 +1,4 @@
 /* Home and Records share the shell's ink, paper and editorial rules. */
-.homeHeader {
-    margin-bottom: 36px;
-}
 .homeHeaderMeta,
 .homeHeaderRow,
 .homeSectionLabel,
@@ -19,7 +16,9 @@
 }
 .homeHeaderMeta {
     gap: 16px;
-    margin-bottom: 14px;
+}
+.homeHeaderMeta .homeDateLine {
+    line-height: 1;
 }
 .homeDateLine,
 .homeLogDate {
@@ -31,18 +30,8 @@
     justify-content: space-between;
     gap: 18px;
 }
-.homeTitle {
-    font-weight: 540;
-    letter-spacing: -0.067em;
-    line-height: 1.25;
-}
 .homeAddBtn {
     flex-shrink: 0;
-}
-.homeSubtitle {
-    color: var(--color-muted);
-    font-size: 1.3rem;
-    margin-top: 9px;
 }
 .homeSection {
     border-top: 1px solid var(--color-border);
@@ -310,9 +299,6 @@
     .homeSection {
         margin-bottom: 24px;
         padding-top: 18px;
-    }
-    .homeHeader {
-        margin-bottom: 24px;
     }
     .homeLogRow {
         grid-template-columns: 63px minmax(0, 1fr) auto;

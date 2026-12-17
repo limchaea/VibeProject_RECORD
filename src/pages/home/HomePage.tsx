@@ -34,7 +34,7 @@ export default function Home({ data, onDialog, onNavigate }: Props) {
     const today = todayInSeoul();
     return (
         <div className='homePage'>
-            <header className='homeHeader'>
+            <header className='homeHeader pageIntro'>
                 <div className='homeHeaderMeta'>
                     <span className='sectionKicker'>
                         <span />
@@ -44,8 +44,11 @@ export default function Home({ data, onDialog, onNavigate }: Props) {
                         {today.replace(/-/g, '. ')}
                     </time>
                 </div>
-                <div className='homeHeaderRow'>
-                    <h1 className='homeTitle'>Home</h1>
+                <div className='homeHeaderRow introLine'>
+                    <h1 className='homeTitle'>
+                        A Page for Today
+                        <span className='titleDot'>.</span>
+                    </h1>
                     <button
                         className='primaryAction homeAddBtn'
                         onClick={() =>
