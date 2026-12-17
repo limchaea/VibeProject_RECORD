@@ -177,12 +177,11 @@ function BookSpine({ book, onSelect, width, height, coverWidth, margin, tilt, sp
         return () => { observer.disconnect(); if (image) image.onload = null; };
     }, [coverUrl, onImageSize]);
     const slot = slotGeometry(width, height, tilt);
-    // Project both faces at the open angle using the button's 460px perspective.
-    const angle = 8 * Math.PI / 180;
+    // The open cover is at rotateY(0deg). The spine projects from -90deg.
+    const perspective = 460;
     const openGutter = 6;
-    const openLeft = width * Math.sin(angle) + openGutter * (1 + width * Math.cos(angle) / 460);
-    const openWidth = (openLeft + coverWidth * Math.cos(angle)) /
-        (1 + coverWidth * Math.sin(angle) / 460) + openGutter;
+    const openLeft = openGutter * (1 + width / perspective);
+    const openWidth = openLeft + coverWidth + openGutter;
     const titleParts = width < 32 ? [book.title] : titleColumns(book.title);
     const titleFit = Math.min(width * .7, (height - 30) / Math.max(1, Math.ceil(book.title.length / (width >= 32 ? 2 : 1))), 24);
     const titleSize =
@@ -203,9 +202,10 @@ function BookSpine({ book, onSelect, width, height, coverWidth, margin, tilt, sp
     const hasSideCover = Boolean(spineUrl);
     function revealCover() { setCoverRequested(true); }
     return <span ref={slotRef} className='bookSpineSlot' data-hovered={hovered || undefined} style={{ height: slot.height,
-        '--packed-margin': `${margin}px`, '--book-origin': tilt > 0 ? 'right bottom' : 'left bottom',
+        '--packed-margin': `${margin}px`, '--book-pivot': `${slot.pivot}px`,
         '--closed-width': `${slot.width}px`, '--open-width': `${openWidth}px`,
         '--open-left': `${openLeft}px`,
+        '--cover-depth-ratio': coverWidth / perspective,
         '--spine-width': `${width}px`, '--cover-width': `${coverWidth}px`,
         '--book-left': `${slot.left}px`, '--book-top': `${slot.top}px`, '--book-angle': `${slot.angle}deg`,
     } as CSSProperties}
@@ -238,8 +238,7 @@ function BookSpine({ book, onSelect, width, height, coverWidth, margin, tilt, sp
             onBlur={() => onPreviewChange(`${book.id}:focus`, false)}
             onClick={() => onSelect(book)}
             aria-label={`${book.title} — ${book.author}`}>
-          <span className='bookTurnScene' aria-hidden='true'>
-          <span className='bookSpine bookSpineFace'
+          <span className='bookSpine bookSpineFace' aria-hidden='true'
             data-design={design}
             data-narrow={width < 32 || undefined}
             data-tiny={width < 18 || undefined}
@@ -281,6 +280,7 @@ function BookSpine({ book, onSelect, width, height, coverWidth, margin, tilt, sp
                 </>
             )}
           </span>
+          <span className='bookTurnScene' aria-hidden='true'>
           <span className='bookTurnCover' data-image={coverRequested && !!coverUrl || undefined}>
             {coverRequested && coverUrl ? <CroppedImage className='bookTurnCoverImage'
                 src={highResolutionBookImage(coverUrl)} crop={imageCrop(book, 'cover', coverUrl)}
@@ -383,7 +383,12 @@ export default function BookShelf({
         const coverDisplayHeight = Math.min(maxBookHeight, d.coverWidthMm * scale / coverRatio);
         const commonHeight = Math.min(spineDisplayHeight, coverDisplayHeight, maxBookHeight,
             available / (spineRatio + coverRatio + Math.abs(Math.sin((tilts.get(book.id) ?? 0) * Math.PI / 180))));
-        return [book.id, { url, coverUrl, width: commonHeight * spineRatio, coverWidth: commonHeight * coverRatio, height: commonHeight }];
+        // Use the same pixel dimensions for the upright slot, both faces and packing.
+        const upright = !tilts.get(book.id);
+        const height = upright ? Math.round(commonHeight) : commonHeight;
+        const width = upright ? Math.round(height * spineRatio) : height * spineRatio;
+        const coverWidth = upright ? Math.round(height * coverRatio) : height * coverRatio;
+        return [book.id, { url, coverUrl, width, coverWidth, height }];
     }));
     const rows = packShelf(books, b => {
         const d = display.get(b.id)!;

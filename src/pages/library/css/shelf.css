@@ -396,51 +396,99 @@
 }
 
 /* All rows share the same physical scale, regardless of image loading or viewport rules. */
-.bookShelfWrapper.bookShelfCompact { height: auto; overflow: visible; }
-.bookShelfCompact .shelfStage { width: 100%; height: var(--library-shelf-height, 180px); }
+.bookShelfWrapper.bookShelfCompact {
+    height: auto;
+    overflow: visible;
+}
+.bookShelfCompact .shelfStage {
+    width: 100%;
+    height: var(--library-shelf-height, 180px);
+}
 .bookShelfCompact .bookRow {
-    width: 100%; min-width: 0; flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    flex: 1 1 auto;
     height: calc(var(--library-shelf-height, 180px) - 10px);
     min-height: 0;
+    padding-bottom: 1px;
 }
 .bookShelfCompact .bookSpine,
 .bookShelfCompact .bookSpine[data-api-spine='true'] {
-    width: var(--book-width); min-width: var(--book-width); max-width: var(--book-width);
-    flex: 0 0 var(--book-width); height: var(--book-height);
-    justify-content: center; overflow: hidden;
+    width: var(--book-width);
+    min-width: var(--book-width);
+    max-width: var(--book-width);
+    flex: 0 0 var(--book-width);
+    height: var(--book-height);
+    justify-content: center;
+    overflow: hidden;
 }
 .bookShelfCompact .bookSpineApiImage:not(.croppedImage) {
-    width: 100%; height: 100%; object-fit: contain;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
 }
 .bookShelfCompact .croppedImage.bookSpineApiImage {
     width: min(100%, calc(var(--book-height) * var(--crop-ratio)));
-    height: auto; max-height: 100%;
+    height: auto;
+    max-height: 100%;
 }
-.bookShelfCompact .bookRow { gap: var(--shelf-gap, 1px); justify-content: flex-start; align-items: flex-end; }
+.bookShelfCompact .bookRow {
+    gap: var(--shelf-gap, 1px);
+    justify-content: flex-start;
+    align-items: flex-end;
+}
 .bookSpineSlot {
-    display: block; position: relative; flex: 0 0 auto; align-self: flex-end;
-    transition: transform .17s ease;
+    display: block;
+    position: relative;
+    flex: 0 0 auto;
+    align-self: flex-end;
+    transition: transform 0.17s ease;
 }
-.bookSpineSlot:hover, .bookSpineSlot:focus-within { z-index: 2; }
+.bookSpineSlot:hover,
+.bookSpineSlot:focus-within {
+    z-index: 2;
+}
 .bookShelfCompact .bookSpineSlot .bookSpine,
 .bookShelfCompact .bookSpineSlot .bookSpine:hover,
 .bookShelfCompact .bookSpineSlot .bookSpine:focus-visible {
-    position: absolute; left: var(--book-left); top: var(--book-top);
-    margin: 0; padding: 0; transform: rotate(var(--book-angle)); transform-origin: left bottom;
+    position: absolute;
+    left: var(--book-left);
+    top: var(--book-top);
+    margin: 0;
+    padding: 0;
+    transform: rotate(var(--book-angle));
+    transform-origin: left bottom;
 }
 .bookShelfCompact .bookSpine .spineTitle {
     font-size: min(var(--title-size), var(--title-fit-size));
-    max-height: calc(100% - 38px); line-height: 1.05;
+    max-height: calc(100% - 38px);
+    line-height: 1.05;
 }
-.bookShelfCompact .bookSpine[data-narrow='true'] :is(.spineAuthor, .spineSeries, .spineImprint, .jacketPrint) { display: none; }
+.bookShelfCompact
+    .bookSpine[data-narrow='true']
+    :is(.spineAuthor, .spineSeries, .spineImprint, .jacketPrint) {
+    display: none;
+}
 .bookShelfCompact .bookSpine[data-narrow='true'] .spineTitle {
-    top: 50%; left: 50%; max-height: 94%; transform: translate(-50%, -50%); letter-spacing: 0;
+    top: 50%;
+    left: 50%;
+    max-height: 94%;
+    transform: translate(-50%, -50%);
+    letter-spacing: 0;
 }
-.bookShelfCompact .bookSpine[data-tiny='true'] .spineTitle { font-weight: 500; }
+.bookShelfCompact .bookSpine[data-tiny='true'] .spineTitle {
+    font-weight: 500;
+}
 /* Only the shelf bottom-aligns images. Other previews retain their own fitting rules. */
-.bookShelfCompact .bookSpine[data-api-spine='true'] { justify-content: flex-end; }
-.bookShelfCompact .bookSpineApiImage { object-position: bottom center; }
-.bookShelfCompact .croppedImage.bookSpineApiImage { align-self: center; }
+.bookShelfCompact .bookSpine[data-api-spine='true'] {
+    justify-content: flex-end;
+}
+.bookShelfCompact .bookSpineApiImage {
+    object-position: bottom center;
+}
+.bookShelfCompact .croppedImage.bookSpineApiImage {
+    align-self: center;
+}
 /* Preserve the source aspect ratio within the physical spine. */
 .bookShelfCompact .bookSpine[data-api-spine='true'] {
     background: transparent;
@@ -454,13 +502,34 @@
     overflow-anchor: none;
     scroll-snap-type: none;
 }
-.bookShelfCompact .shelfStage { width: max-content; min-width: 100%; }
-.bookShelfCompact .bookRow { width: max-content; min-width: 100%; }
-.bookShelfCompact .shelfLedge { width: 100%; margin-left: 0; }
+.bookShelfCompact .shelfStage {
+    width: max-content;
+    min-width: 100%;
+}
+.bookShelfCompact .bookRow {
+    width: max-content;
+    min-width: 100%;
+}
+.bookShelfCompact .shelfLedge {
+    width: 100%;
+    margin-left: 0;
+}
+.libraryShelfBackdrop .bookShelfCompact .bookRow {
+    padding-bottom: 0;
+}
+.libraryShelfBackdrop .bookShelfCompact .shelfLedge {
+    top: 0;
+    z-index: 4;
+    pointer-events: none;
+}
 .bookShelfCompact .bookSpineSlot {
     width: var(--closed-width);
+    align-self: flex-end;
+    margin-bottom: 0;
     margin-left: var(--packed-margin, 0px);
-    transition: width .55s cubic-bezier(.22, .61, .21, 1), margin-left .55s cubic-bezier(.22, .61, .21, 1);
+    transition:
+        width 0.55s cubic-bezier(0.22, 0.61, 0.21, 1),
+        margin-left 0.55s cubic-bezier(0.22, 0.61, 0.21, 1);
 }
 .bookTurnButton {
     position: absolute;
@@ -475,11 +544,14 @@
     background: transparent;
     cursor: pointer;
     perspective: 460px;
-    perspective-origin: 50% 45%;
-    transform-origin: var(--book-origin, left bottom);
-    transform: rotateZ(var(--book-angle));
-    transition: transform .55s cubic-bezier(.22, .61, .21, 1),
-        left .55s cubic-bezier(.22, .61, .21, 1), perspective-origin .55s cubic-bezier(.22, .61, .21, 1);
+    /* Keep the shelf contact line fixed while the faces rotate in depth. */
+    perspective-origin: left bottom;
+    transform-origin: var(--book-pivot, 0px) bottom;
+    transform: var(--book-contact-transform, rotateZ(var(--book-angle)));
+    transition:
+        transform 0.55s cubic-bezier(0.22, 0.61, 0.21, 1),
+        left 0.55s cubic-bezier(0.22, 0.61, 0.21, 1),
+        perspective-origin 0.55s cubic-bezier(0.22, 0.61, 0.21, 1);
 }
 .bookTurnScene {
     display: block;
@@ -490,24 +562,33 @@
     height: 100%;
     transform-origin: left bottom;
     transform-style: preserve-3d;
-    transform: translate(var(--spine-width), .5px) rotateY(90deg);
-    transition: transform .55s cubic-bezier(.22, .61, .21, 1);
+    transform: translateX(var(--spine-width)) rotateY(90deg);
+    transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.21, 1);
     pointer-events: none;
 }
 .bookShelfCompact .bookSpineSlot .bookSpineFace {
     position: absolute;
-    left: calc(-1 * var(--spine-width));
+    left: 0;
     top: 0;
     width: var(--spine-width);
     min-width: var(--spine-width);
     max-width: var(--spine-width);
     height: 100%;
+    box-sizing: border-box;
     border-radius: 0;
     margin: 0;
-    transform-origin: right center;
-    transform: rotateY(-90deg);
+    transform-origin: right bottom;
+    transform: none;
+    transition: transform 0.55s cubic-bezier(0.22, 0.61, 0.21, 1);
+    pointer-events: none;
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
+}
+.bookShelfCompact .bookSpineFace .bookSpineApiImage {
+    display: block;
+    margin-top: auto;
+    margin-bottom: 0;
+    object-position: center bottom;
 }
 .bookTurnCover {
     position: absolute;
@@ -522,10 +603,17 @@
     backface-visibility: hidden;
     -webkit-backface-visibility: hidden;
 }
-.bookTurnCover[data-image='true'] { background: transparent; }
-.bookTurnCoverImage { display: block; }
+.bookTurnCover[data-image='true'] {
+    background: transparent;
+}
+.bookTurnCoverImage {
+    display: block;
+}
 .bookTurnCoverImage:not(.croppedImage) {
-    width: 100%; height: 100%; object-fit: contain; object-position: center bottom;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
 }
 .bookTurnCoverImage.croppedImage {
     width: min(100%, calc(var(--book-height) * var(--crop-ratio)));
@@ -536,7 +624,7 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    gap: .5em;
+    gap: 0.5em;
     box-sizing: border-box;
     width: 90%;
     height: 94%;
@@ -546,11 +634,21 @@
     overflow-wrap: anywhere;
     text-align: center;
 }
-.bookTurnGeneratedCover > span { font-size: clamp(12px, 1.4vw, 22px); font-weight: 700; }
-.bookTurnGeneratedCover small { font-size: 10px; }
-.bookTurnButton:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.bookTurnGeneratedCover > span {
+    font-size: clamp(12px, 1.4vw, 22px);
+    font-weight: 700;
+}
+.bookTurnGeneratedCover small {
+    font-size: 10px;
+}
+.bookTurnButton:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+}
 .bookSpineSlot:has(.bookTurnButton:focus-visible) .bookTurnButton {
-    left: 0; width: 100%; transform: rotateZ(0deg);
+    left: 0;
+    width: 100%;
+    transform: var(--book-contact-transform, rotateZ(0deg));
     perspective-origin: left bottom;
 }
 .bookShelfCompact .bookSpineSlot:has(.bookTurnButton:focus-visible) {
@@ -561,21 +659,76 @@
 .bookSpineSlot:has(.bookTurnButton:focus-visible) + .bookSpineSlot {
     margin-left: max(0px, var(--packed-margin, 0px));
 }
-.bookTurnButton:focus-visible .bookTurnScene { transform: translate(var(--open-left), .5px) rotateY(8deg); }
+.bookTurnButton:focus-visible .bookTurnScene {
+    transform: translateX(var(--open-left)) rotateY(0deg);
+}
+.bookTurnButton:focus-visible .bookSpineFace {
+    transform: translateX(calc(var(--open-left) - var(--spine-width))) rotateY(-90deg);
+}
 @media (hover: hover) and (pointer: fine) {
     .bookShelfCompact .bookSpineSlot[data-hovered='true'] {
-        width: var(--open-width); margin-left: max(0px, var(--packed-margin, 0px)); z-index: 3;
+        width: var(--open-width);
+        margin-left: max(0px, var(--packed-margin, 0px));
+        z-index: 3;
     }
     .bookSpineSlot[data-hovered='true'] + .bookSpineSlot {
         margin-left: max(0px, var(--packed-margin, 0px));
     }
-    .bookSpineSlot[data-hovered='true'] .bookTurnScene { transform: translate(var(--open-left), .5px) rotateY(8deg); }
+    .bookSpineSlot[data-hovered='true'] .bookTurnScene {
+        transform: translateX(var(--open-left)) rotateY(0deg);
+    }
+    .bookSpineSlot[data-hovered='true'] .bookSpineFace {
+        transform: translateX(calc(var(--open-left) - var(--spine-width))) rotateY(-90deg);
+    }
     .bookSpineSlot[data-hovered='true'] .bookTurnButton {
-        left: 0; width: 100%; transform: rotateZ(0deg);
+        left: 0;
+        width: 100%;
+        transform: var(--book-contact-transform, rotateZ(0deg));
         perspective-origin: left bottom;
     }
 }
+@property --book-open {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
+}
+@supports (width: calc(1px * cos(0deg))) {
+    .bookShelfCompact .bookTurnButton {
+        --book-turn-angle: calc(90deg * (1 - var(--book-open)));
+        --book-turn-x: calc(var(--spine-width) * (1 - var(--book-open)) + var(--open-left) * var(--book-open));
+        --book-cover-right: calc(
+            (var(--book-turn-x) + var(--cover-width) * cos(var(--book-turn-angle))) /
+            (1 + var(--cover-depth-ratio) * sin(var(--book-turn-angle)))
+        );
+        /* Keep the projected lower edge on the shelf while a right-leaning book opens. */
+        --book-contact-lift: calc(
+            max(0px, max(var(--book-turn-x), var(--book-cover-right)) - var(--book-pivot)) *
+            sin(max(0deg, var(--book-angle)) * (1 - var(--book-open)))
+        );
+        --book-contact-transform: translateY(calc(-1 * var(--book-contact-lift)))
+            rotateZ(calc(var(--book-angle) * (1 - var(--book-open))));
+        transition:
+            --book-open 0.55s cubic-bezier(0.22, 0.61, 0.21, 1),
+            left 0.55s cubic-bezier(0.22, 0.61, 0.21, 1);
+    }
+    .bookSpineSlot:has(.bookTurnButton:focus-visible) .bookTurnButton {
+        --book-open: 1;
+    }
+    @media (hover: hover) and (pointer: fine) {
+        .bookSpineSlot[data-hovered='true'] .bookTurnButton {
+            --book-open: 1;
+        }
+    }
+}
 @media (prefers-reduced-motion: reduce) {
-    .bookShelfCompact .bookSpineSlot, .bookTurnScene, .bookTurnButton { transition: none; }
-    .bookTurnButton:hover { transform: none; }
+    .bookShelfCompact .bookSpineSlot,
+    .bookTurnScene,
+    .bookSpineFace,
+    .bookTurnButton,
+    .bookShelfCompact .bookTurnButton {
+        transition: none;
+    }
+    .bookTurnButton:hover {
+        transform: none;
+    }
 }

@@ -148,6 +148,12 @@
     flex: 0 0 auto;
     margin-inline: var(--ledge-inset);
 }
+.libraryShelfBackdrop .shelfLedge {
+    border-top-color: #d1dbe1;
+}
+:root[data-theme='dark'] .libraryShelfBackdrop .shelfLedge {
+    border-top-color: #50636e;
+}
 .shelfPanelBare .shelfStage {
     background: transparent;
 }

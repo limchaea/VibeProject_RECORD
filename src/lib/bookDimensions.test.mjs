@@ -61,6 +61,8 @@ test('grouped tilts stay within bounds and both directions rest on the shelf', (
     for (const angle of tilts.values()) {
         assert.ok(Math.abs(angle) >= 3 && Math.abs(angle) <= 12);
         const slot = slotGeometry(20, 200, angle);
+        assert.equal(slot.pivot, angle > 0 ? 20 : 0);
+        assert.ok(Math.abs(slot.top + 200 - slot.height) < 1e-8);
         assert.ok(Math.abs(Math.max(...slot.polygon.map(p => p.y))) < 1e-8);
         assert.ok(Math.abs(Math.min(...slot.polygon.map(p => p.x))) < 1e-8);
     }

@@ -33,7 +33,11 @@ export function slotGeometry(width: number, height: number, tilted: boolean | nu
     const corners = [rotate(0, 0), rotate(width, 0), rotate(width, -height), rotate(0, -height)];
     const minX = Math.min(...corners.map(p => p.x)), maxX = Math.max(...corners.map(p => p.x));
     const minY = Math.min(...corners.map(p => p.y));
-    return { width: maxX - minX, height: -minY, left: -minX - pivot, top: -minY - height, angle,
+    // Upright books sit directly on the shelf. For a tilt, the lowest rotated
+    // corner defines the shelf line and the unrotated face is offset from it.
+    const slotHeight = angle === 0 ? height : -minY;
+    return { width: maxX - minX, height: slotHeight, left: -minX - pivot,
+        top: slotHeight - height, pivot, angle,
         polygon: corners.map(p => ({ x: p.x - minX, y: p.y })) };
 }
 type Slot = ReturnType<typeof slotGeometry>;
