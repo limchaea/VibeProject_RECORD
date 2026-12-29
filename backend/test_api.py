@@ -173,6 +173,35 @@ class ReadingArchiveTests(IsolatedAsyncioTestCase):
         self.assertEqual(saved['coverCrops'], {})
         self.assertEqual(saved['sideCoverCrops'], {})
 
+    async def test_manual_isbn_dimensions_reuse_only_owned_records(self):
+        await self.get_workspace()
+        status, book, _ = await self.reader.call('POST', 'books', {
+            'title': 'Manual edition', 'author': 'Reader', 'isbn': '0306406152',
+            'coverHeightMm': 225, 'dimensionSources': {'coverHeightMm': 'user'},
+        })
+        self.assertEqual(status, 201)
+        self.assertEqual(book['isbn'], '9780306406157')
+        public = {'coverWidthMm': 150, 'coverHeightMm': 210, 'thicknessMm': 20,
+                  'dimensionSources': dict.fromkeys(('coverWidthMm', 'coverHeightMm', 'thicknessMm'), 'yes24')}
+        with patch('backend.library.lookup_public_dimensions', return_value=public):
+            status, found, _ = await self.reader.call('GET', 'books/dimensions/isbn/0306406152')
+            self.assertEqual(status, 200)
+            self.assertEqual(found['coverHeightMm'], 225)
+            self.assertEqual(found['coverWidthMm'], 150)
+            self.assertEqual(found['dimensionSources']['coverHeightMm'], 'user')
+        other = Browser()
+        await self.get_workspace(other)
+        with patch('backend.library.lookup_public_dimensions', return_value={}):
+            status, found, _ = await other.call('GET', 'books/dimensions/isbn/9780306406157')
+            self.assertEqual(status, 200)
+            self.assertIsNone(found['coverHeightMm'])
+        status, _, _ = await self.reader.call('GET', 'books/dimensions/isbn/9780306406158')
+        self.assertEqual(status, 422)
+        status, _, _ = await self.reader.call('POST', 'books', {
+            'title': 'Invalid', 'author': 'Reader', 'isbn': '9780306406158',
+        })
+        self.assertEqual(status, 422)
+
     async def test_dimension_backfill_preserves_user_values_and_ownership(self):
         await self.get_workspace()
         payload = {'title': 'Dimensions', 'author': 'Test', 'isbn': '9780306406157',
@@ -225,6 +254,18 @@ class ReadingArchiveTests(IsolatedAsyncioTestCase):
         workspace = await self.get_workspace()
         saved = next(book for book in workspace['books'] if book['id'] == created['id'])
         self.assertEqual(saved['isbn'], '9780306406157')
+
+    async def test_new_book_with_isbn_and_dimensions(self):
+        await self.get_workspace()
+        status, created, _ = await self.reader.call('POST', 'books', {
+            'title': '규격 등록 테스트', 'author': '테스트 저자', 'isbn': '9791190090759',
+            'coverWidthMm': 148, 'coverHeightMm': 210, 'thicknessMm': 18,
+            'dimensionSources': {field: 'yes24' for field in
+                                 ('coverWidthMm', 'coverHeightMm', 'thicknessMm')},
+        })
+        self.assertEqual(status, 201, created)
+        self.assertEqual(created['isbn'], '9791190090759')
+        self.assertEqual(created['thicknessMm'], 18)
     async def test_guest_demo_shelf_is_personal_and_persistent(self):
         start_day = datetime.now(KST).date().isoformat()
         status, demo, headers = await self.reader.call('GET', 'workspace', scheme='https')

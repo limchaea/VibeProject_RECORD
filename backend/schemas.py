@@ -4,6 +4,10 @@ from urllib.parse import urlsplit
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+if __package__:
+    from .isbn import isbn_to_isbn13
+else:
+    from isbn import isbn_to_isbn13
 
 Theme = Literal['light', 'dark', 'system']
 Page = Annotated[int, Field(strict=True, ge=1, le=100_000)]
@@ -108,7 +112,10 @@ class BookInput(CleanText):
         digits = re.sub(r'[\s-]', '', value).upper()
         if not re.fullmatch(r'(?:[0-9]{9}[0-9X]|[0-9]{13})', digits):
             raise ValueError('ISBN은 10자리 또는 13자리로 입력해 주세요.')
-        return digits
+        normalized = isbn_to_isbn13(digits)
+        if not normalized:
+            raise ValueError('ISBN 체크디짓을 확인해 주세요.')
+        return normalized
 
 
 class EntryInput(CleanText):

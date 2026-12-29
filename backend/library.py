@@ -4,6 +4,7 @@ import os
 import re
 import sqlite3
 import time
+import unicodedata
 from functools import lru_cache
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
@@ -17,10 +18,12 @@ from fastapi import APIRouter, HTTPException, Path, Query
 if __package__:
     from .accounts import DB, User, user_json
     from .book_dimensions import FIELDS, dimensions, nlk_dimensions
+    from .isbn import normalize_isbn13, valid_isbn, isbn10_to_isbn13, isbn_to_isbn13
     from .schemas import BookInput, CoverColorCache, EntryInput, RecordInput, ThemeInput
 else:
     from accounts import DB, User, user_json
     from book_dimensions import FIELDS, dimensions, nlk_dimensions
+    from isbn import normalize_isbn13, valid_isbn, isbn10_to_isbn13, isbn_to_isbn13
     from schemas import BookInput, CoverColorCache, EntryInput, RecordInput, ThemeInput
 router = APIRouter()
 RowId = Annotated[int, Path(gt=0, le=2**63 - 1)]
@@ -162,40 +165,11 @@ def yes24_books(query: str, page: int = 1, page_size: int = 10) -> list[dict]:
     return [book for book in (yes24_item(item) for item in items) if book['title']]
 
 
-def normalize_isbn13(value) -> str:
-    digits = re.sub(r'[^0-9Xx]', '', clean_api_text(value)).upper()
-    if len(digits) != 13 or not digits.isdigit() or not digits.startswith(('978', '979')):
-        return ''
-    checksum = sum(int(digit) * (1 if index % 2 == 0 else 3) for index, digit in enumerate(digits[:12]))
-    return digits if (10 - checksum % 10) % 10 == int(digits[12]) else ''
 
 
-def valid_isbn(value: str) -> str:
-    digits = re.sub(r'[^0-9Xx]', '', value or '').upper()
-    if len(digits) == 13:
-        return normalize_isbn13(digits)
-    if len(digits) == 10 and (sum((10 - i) * (10 if char == 'X' else int(char))
-                                  for i, char in enumerate(digits)) % 11 == 0):
-        return digits
-    return ''
 
 
-def isbn10_to_isbn13(value: str) -> str:
-    isbn10 = valid_isbn(value)
-    if len(isbn10) != 10:
-        return ''
-    body = '978' + isbn10[:9]
-    check = (10 - sum(int(d) * (1 if i % 2 == 0 else 3) for i, d in enumerate(body)) % 10) % 10
-    converted = body + str(check)
-    return normalize_isbn13(converted)
 
-
-def isbn_to_isbn13(value: str) -> str:
-    """Normalize either ISBN edition format to a validated ISBN13."""
-    normalized = valid_isbn(value)
-    if len(normalized) == 13:
-        return normalized
-    return isbn10_to_isbn13(normalized) if len(normalized) == 10 else ''
 
 
 def yes24_book_by_isbn(isbn: str) -> dict | None:
@@ -567,6 +541,29 @@ def lookup_public_dimensions(isbn: str, bucket: int, use_yes: bool, use_nlk: boo
         except (HTTPError, URLError, OSError, ValueError, ElementTree.ParseError):
             pass
     return result
+
+
+@router.get('/books/dimensions/isbn/{isbn}')
+def lookup_owned_dimensions(isbn: str, conn: DB, user: User):
+    normalized = isbn_to_isbn13(isbn)
+    if not normalized:
+        raise HTTPException(422, 'ISBN 체크디짓을 확인해 주세요.')
+    known = {}
+    for row in conn.execute('SELECT * FROM books WHERE owner_id = ? AND isbn IS NOT NULL', (user['id'],)):
+        if isbn_to_isbn13(row['isbn']) != normalized:
+            continue
+        sources = dimension_sources(row)
+        reusable = {'dimensionSources': {k: v for k, v in sources.items()
+                                          if v in ('user', 'yes24', 'national-library', 'legacy')}}
+        reusable.update({field: row[column] for field, column in DIMENSION_COLUMNS.items()
+                         if field in reusable['dimensionSources']})
+        merge_dimensions(known, reusable)
+    if any(known.get(field) is None or known.get('dimensionSources', {}).get(field) == 'legacy' for field in FIELDS):
+        public = lookup_public_dimensions(normalized, int(time.time() // 900),
+            bool(os.getenv('YES24_API_KEY', '').strip()), bool(os.getenv('NLK_OPENAPI_KEY', '').strip()))
+        merge_dimensions(known, public)
+    return {**{field: known.get(field) for field in FIELDS},
+            'dimensionSources': known.get('dimensionSources', {})}
 
 
 @router.post('/books/dimensions/backfill')
