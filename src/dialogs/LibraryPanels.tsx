@@ -39,6 +39,7 @@ function readingFormat(value?: string) {
 }
 
 type ApiBookResult = {
+    recordId?: string;
     source: string;
     title: string;
     author: string;
@@ -86,7 +87,11 @@ function BookSearchPanel({
         setMessage('');
         if (!append) setResults([]);
         try {
-            const params = new URLSearchParams({ q: query.trim(), search_type: searchType, page: String(nextPage) });
+            const params = new URLSearchParams({
+                q: query.trim(),
+                search_type: searchType,
+                page: String(nextPage),
+            });
             const response = await api(`books/search?${params.toString()}`);
             const payload = await response.json();
             if (!response.ok)
@@ -98,12 +103,19 @@ function BookSearchPanel({
             setPage(nextPage);
             setHasMore(Boolean(payload.has_more));
             setResults((previous) => {
-                const combined: ApiBookResult[] = append ? [...previous, ...(payload.results ?? [])] : (payload.results ?? []);
+                const combined: ApiBookResult[] = append
+                    ? [...previous, ...(payload.results ?? [])]
+                    : (payload.results ?? []);
                 const seen = new Set<string>();
                 return combined.filter((book) => {
-                    if (!book.isbn) return true;
-                    if (seen.has(book.isbn)) return false;
-                    seen.add(book.isbn);
+                    const key = book.isbn
+                        ? `isbn:${book.isbn}`
+                        : book.recordId && book.source
+                          ? `${book.source}:${book.recordId}`
+                          : '';
+                    if (!key) return true;
+                    if (seen.has(key)) return false;
+                    seen.add(key);
                     return true;
                 });
             });
@@ -129,8 +141,13 @@ function BookSearchPanel({
                 <p>YES24에서 먼저 찾고, 부족한 결과는 국립중앙도서관에서 보완해요.</p>
             </div>
             <div className='bookSearchForm'>
-                <RecordSelect id='book-lookup-type' aria-label='Search type' value={searchType}
-                    onChange={(event) => setSearchType(event.target.value as 'title' | 'author' | 'isbn')}>
+                <RecordSelect
+                    id='book-lookup-type'
+                    aria-label='Search type'
+                    value={searchType}
+                    onChange={(event) =>
+                        setSearchType(event.target.value as 'title' | 'author' | 'isbn')
+                    }>
                     <option value='title'>도서명</option>
                     <option value='author'>저자명</option>
                     <option value='isbn'>ISBN</option>
@@ -140,7 +157,13 @@ function BookSearchPanel({
                     data-modal-focus
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder={searchType === 'isbn' ? 'ISBN-10 또는 ISBN-13' : searchType === 'author' ? '저자명 입력' : '도서명 입력'}
+                    placeholder={
+                        searchType === 'isbn'
+                            ? 'ISBN-10 또는 ISBN-13'
+                            : searchType === 'author'
+                              ? '저자명 입력'
+                              : '도서명 입력'
+                    }
                     minLength={searchType === 'isbn' ? 10 : 2}
                     maxLength={100}
                     onKeyDown={(e) => {
@@ -163,59 +186,67 @@ function BookSearchPanel({
                     {message}
                 </p>
             )}
-            {results.length > 0 && (
+            {(results.length > 0 || hasMore) && (
                 <>
-                <ul className='bookSearchResults' aria-label='도서 검색 결과'>
-                    {results.map((item, index) => (
-                        <li key={`${item.isbn || item.title}-${index}`}>
-                            <button
-                                type='button'
-                                className='bookSearchPick'
-                                disabled={busy}
-                                onClick={() => onSelect(item)}>
-                                {item.coverUrl && (
-                                    <span className='bookSearchCoverFrame' aria-hidden='true'>
-                                        <img
-                                            src={highResolutionBookImage(item.coverUrl)}
-                                            alt=''
-                                            loading='lazy'
-                                            referrerPolicy='no-referrer'
-                                        />
+                    <ul className='bookSearchResults' aria-label='도서 검색 결과'>
+                        {results.map((item, index) => (
+                            <li key={`${item.isbn || item.title}-${index}`}>
+                                <button
+                                    type='button'
+                                    className='bookSearchPick'
+                                    disabled={busy}
+                                    onClick={() => onSelect(item)}>
+                                    {item.coverUrl && (
+                                        <span className='bookSearchCoverFrame' aria-hidden='true'>
+                                            <img
+                                                src={highResolutionBookImage(item.coverUrl)}
+                                                alt=''
+                                                loading='lazy'
+                                                referrerPolicy='no-referrer'
+                                            />
+                                        </span>
+                                    )}
+                                    <span>
+                                        <strong>{item.title}</strong>
+                                        <small>
+                                            {[
+                                                item.author,
+                                                item.publisher,
+                                                displayPublicationDate(item.publicationDate),
+                                                item.totalPages && `${item.totalPages}쪽`,
+                                            ]
+                                                .filter(Boolean)
+                                                .join(' · ')}
+                                        </small>
+                                        <small>
+                                            {item.source?.toLowerCase().includes('yes24')
+                                                ? '출처: YES24'
+                                                : '출처: 국립중앙도서관'}{' '}
+                                            · 선택해 정보 채우기
+                                        </small>
                                     </span>
+                                </button>
+                                {item.source?.toLowerCase().includes('yes24') && item.url && (
+                                    <a
+                                        className='bookSearchSource'
+                                        href={item.url}
+                                        target='_blank'
+                                        rel='noreferrer'>
+                                        YES24 상품 페이지
+                                    </a>
                                 )}
-                                <span>
-                                    <strong>{item.title}</strong>
-                                    <small>
-                                        {[
-                                            item.author,
-                                            item.publisher,
-                                            displayPublicationDate(item.publicationDate),
-                                            item.totalPages && `${item.totalPages}쪽`,
-                                        ]
-                                            .filter(Boolean)
-                                            .join(' · ')}
-                                    </small>
-                                    <small>
-                                        {item.source?.toLowerCase().includes('yes24')
-                                            ? '출처: YES24'
-                                            : '출처: 국립중앙도서관'}{' '}
-                                        · 선택해 정보 채우기
-                                    </small>
-                                </span>
-                            </button>
-                            {item.source?.toLowerCase().includes('yes24') && item.url && (
-                                <a
-                                    className='bookSearchSource'
-                                    href={item.url}
-                                    target='_blank'
-                                    rel='noreferrer'>
-                                    YES24 상품 페이지
-                                </a>
-                            )}
-                        </li>
-                    ))}
-                </ul>
-                {hasMore && <button className='modalButton' type='button' disabled={loading || busy} onClick={() => void search(page + 1, true)}>{loading ? '불러오는 중…' : '더 보기'}</button>}
+                            </li>
+                        ))}
+                    </ul>
+                    {hasMore && (
+                        <button
+                            className='modalButton'
+                            type='button'
+                            disabled={loading || busy}
+                            onClick={() => void search(page + 1, true)}>
+                            {loading ? '불러오는 중…' : '더 보기'}
+                        </button>
+                    )}
                 </>
             )}
         </section>

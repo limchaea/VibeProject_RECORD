@@ -10,7 +10,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from xml.etree import ElementTree
-from typing import Annotated
+from typing import Annotated, NamedTuple
 from datetime import datetime, timezone
 from datetime import date
 from urllib.parse import urlsplit
@@ -130,6 +130,361 @@ def request_json(url: str, headers: dict | None = None) -> dict:
         return json.loads(response.read().decode('utf-8-sig'))
 
 
+# These fields describe listings/materials, not reading genres or subjects.
+_NONBOOK = {
+    '클래스24', '북토크', '작가와의만남', '강연', '강좌', '행사', '이벤트', '티켓',
+    '공연', '공연티켓', '사인회', '문구', '굿즈', 'gift', '문구/gift', '음반', 'cd', 'lp', 'dvd·bd',
+    '음악자료', 'dvd', 'dvd/bd', 'blu-ray', '블루레이', '영상자료', '기타녹음자료',
+    '학술지', '학회지', '전자저널', '학술논문', '논문', '학위논문', '기사', '잡지',
+    '잡지/학술지', '전자잡지', '정기간행물', '연속간행물', '신문', '뉴스레터',
+    '연구보고서', '보고서', '비도서', '비도서자료', '웹사이트', '지도자료',
+    '이미지/사진', '마이크로자료', '복합기록물', '온라인게임', 'sns',
+    '음악', '기프트', '문구류', '공연/티켓','교재', '참고서', '수험서',
+    '초등참고서', '중등참고서', '고등참고서', '중고등참고서', '초중고참고서',
+    '중고등학습서', '초등학습서', '수능기출문제집', '수험서자격증', '컴퓨터수험서',
+}
+_BOOK = {
+    '도서', '국내도서', '외국도서', '일반도서', '일반단행본', '단행본', '종이책',
+    '전자책', '오디오북', 'ebook', 'audiobook', 'book', 'foreign', '도서세트',
+    '만화', '그래픽노블',
+}
+_EVENT_LISTING = re.compile(
+    r'^\s*[\[【]\s*클래스24\s*[\]】]|'
+    r'작가와\s*책담화.{0,100}북토크\s*$|'
+    r'출간\s*기념.{0,100}(?:기담회|북토크|사인회|강연)\s*'
+    r'(?:\(\s*(?:기담회\s*only|기담회\s*\+\s*사인회)\s*\))?\s*$|'
+    r'(?:북토크|작가와의\s*만남|사인회|강연|공연)\s*(?:티켓|참가권|입장권)\s*$',
+    re.I,
+)
+
+
+def material_labels(*values) -> set[str]:
+    return {re.sub(r'\s+', '', part).casefold()
+            for value in values for part in re.split(r'[>›|]', clean_api_text(value))
+            if part.strip()}
+
+
+_PERIODICAL_DATE = re.compile(r'(?:19|20)\d{2}\s*년\s*(?:\d{1,2}\s*/\s*)?\d{1,2}\s*월(?:호)?')
+_PERIODICAL_PACKAGE = re.compile(r'\([^()]{0,20}잡지\s*(?:[+)])')
+_FOREIGN_LANGUAGE_LEVEL = re.compile(
+    r'\([^()]+(?:중국어|일본어|영어|프랑스어|스페인어|독일어|러시아어)\s*\)\s*[1-9]\d?[AB]\s*$',
+    re.I,
+)
+
+
+_YES_READING_CATEGORIES = {
+    '소설', '시', '희곡', '에세이', '인문', '사회', '역사', '철학', '종교', '예술',
+    '경제', '경영', '자연과학', '과학', '기술과학', '컴퓨터', '건강', '취미', '여행',
+    '요리', '가정', '어린이', '청소년', '만화', '그래픽노블', '외국어', '제2외국어',
+    '자기계발', '유아', '잡지', '대학교재', '전문서적',
+}
+_STUDY_CATEGORIES = {
+    '교과서', '교재', '참고서', '수험서', '문제집', '학습서', '초등학습서', '중고등학습서',
+    '중등학습서', '고등학습서', '초등참고서', '중등참고서', '고등참고서', '중고등참고서',
+    '초중고참고서', '수능기출문제집', '수험서자격증', '컴퓨터수험서', '대학교재',
+}
+_NONBOOK |= {
+    '정책보고서', '조사보고서', '성과보고서', '사업계획서', '회의록', '백서',
+    '국정감사자료', '행정자료', '행정지침서', '업무매뉴얼', '교수학습과정안',
+    '학습지도안', '교육과정자료', '교육자료', '초중고학습서',
+}
+_YES_READING_CATEGORIES -= _STUDY_CATEGORIES | {'잡지'}
+_ACADEMIC_CATEGORIES = {'학술서', '학술전문서', '전문학술서', '학술단행본', '학술전문단행본',
+                        '학술집', '학술논집'}
+_ACADEMIC_FORM = re.compile(
+    r'(?:학술\s*(?:전문\s*)?(?:단행본|서|집|논집)|전문\s*(?:학술서|단행본))\s*(?:$|[:=])'
+)
+def _title_key(value: str) -> str:
+    return re.sub(r'[\W_]+', '', unicodedata.normalize('NFKC', clean_api_text(value)).casefold())
+
+
+# Direct matches are unambiguous offer/material forms. Keep subject words such
+# as "문제", "연구", "교육", "기초", and "영어" out of this set.
+EXCLUDED_TITLE_KEYWORDS = (
+    '체험판', '무료체험판', '샘플북', '샘플판', '미리보기', '맛보기판', '발췌본',
+    '수능', '대학수학능력시험', '수험서', '수험대비', '기출', '기출문제', '기출문제집', '모의고사', '예상문제',
+    '적중문제', '실전문제', '기출분석', '시험대비서', '족보', '내신대비', '내신완성',
+    '문제집', '문제풀이', '참고서', '자습서', '학습교재', '학습지', '학습서',
+    '연습문제', '해설집', '정답과해설', '정답및해설', '단원평가', '수행평가', '개념완성',
+    '유형별문제', '어학시험대비', '교수학습과정안', '교수학습지도안', '학습지도안',
+    '수업지도안', '교수학습자료', '교사용지도서', '교육과정해설', '교육과정운영계획',
+    '연구보고서', '정책보고서', '조사보고서', '최종보고서', '중간보고서',
+    '결과보고서', '성과보고서', '연구용역', '연구과제보고서', '실태조사보고서',
+    '기술수요조사', '조사자료집', '학술논문', '학위논문', '학술대회자료집',
+    '국정감사', '행정감사', '채용공고', '모집공고', '입찰공고', '업무보고서',
+    '업무추진계획', '사업계획서', '사업결과보고서', '정책과제', '성과관리방안',
+    '행정지침', '회의자료', '회의록', '학술지', '학회지', '월간지', '주간지',
+    '계간지', '정기간행물', '연속간행물', '뉴스레터', '봉제인형', '피규어',
+    '아크릴스탠드', '아크릴키링', '키링', '캐릭터굿즈', '문구세트', '북토크',
+    '작가와의만남', '사인회', '강연티켓', '공연티켓', '행사티켓',
+)
+CONDITIONAL_TITLE_KEYWORDS = (
+    '문제', '보고서', '연구', '조사', '자료', '자료집', '교육', '교재', '시험',
+    '기초', '기본', '개념', '실전', '영어', '수학', '과학', '국어', '역사',
+    '통계', '정책', '행정', '매뉴얼', '백서', '잡지', '신문', '예약', '재판',
+)
+EXCLUDED_TITLE_PATTERNS = (
+    re.compile(r'(?:19|20)\d{2}(?:년)?(?:0?[1-9]|1[0-2])월(?:호)?'),
+    re.compile(r'(?:19|20)\d{2}(?:년)?(?:봄|여름|가을|겨울)호'),
+    re.compile(r'(?=.*(?:학술지|학회지|월간지|주간지|계간지|잡지|정기간행물|연속간행물|뉴스레터))(?:vol|no)\.?\d+', re.I),
+    re.compile(r'제\d+권제\d+호'),
+    re.compile(r'(?:연구과제|정책과제|실태조사|기술수요조사|현황분석|사업명).{0,24}(?:보고서|성과관리|결과|정책대안)'),
+    re.compile(r'(?:예약|재판).{0,16}(?:봉제인형|피규어|아크릴스탠드|키링|굿즈)'),
+)
+CONDITIONAL_TITLE_PATTERNS = (
+    re.compile(r'(?:수능|대학수학능력시험|자격증명|자격시험|어학시험).{0,18}(?:기출|예상문제|모의고사|시험대비|문제집)'),
+    re.compile(r'(?:국어|영어|수학|과학|사회|역사).{0,14}(?:기출|모의고사|문제풀이|문제집|내신대비)'),
+    re.compile(r'\d{1,4}제(?=(?:기출|실전|예상|문제|집|해설|$))'),
+)
+_DOCUMENT_FORM = re.compile(
+    r'교수\s*[-·ㆍ–]?\s*학습\s*과정\s*안|학습\s*지도\s*안|교수\s*학습\s*지도\s*안|'
+    r'^\s*[\[(]\s*\d{2,4}\s*(?:국감|국정\s*감사)\s*[\])]\s*|'
+    r'(?:연구|정책|조사|성과|사업\s*추진)\s*보고서\s*(?:$|[(:：.])|'
+    r'(?:국정\s*감사\s*자료|행정\s*지침서|사업\s*계획서|회의록)\s*$',
+    re.I,
+)
+
+
+class MaterialDecision(NamedTuple):
+    status: str
+    reason: str
+
+
+def deny(reason: str) -> MaterialDecision:
+    return MaterialDecision('DENY', reason)
+
+
+def unknown(reason: str) -> MaterialDecision:
+    return MaterialDecision('UNKNOWN', reason)
+
+
+ALLOW_BOOK = MaterialDecision('ALLOW', 'bibliographic evidence')
+
+# Product qualifiers describe the offered item, not words in its subject.
+_SAMPLE_OFFER = re.compile(r'(?:[\[(【]\s*(?:체험판|미리보기|샘플북|샘플판|sample|preview)\s*[\])】])', re.I)
+_PRODUCT_FORM = re.compile(r'(?<![\w])(?:봉제\s*인형|캐릭터\s*상품|피규어|프라모델|굿즈)\s+\S', re.I)
+_ISSUE_FORM = re.compile(r'(?:19|20)\d{2}\s*년\s*\d{1,2}\s*월\s*호(?:\s|$|[(:：])')
+_EXAM_PREP = re.compile(r'(?:대학\s*수학\s*능력\s*(?:시험|평가)|수능|(?:자격|인증)\s*시험)\s*(?:준비|대비|수험)(?:\s|$|[):])')
+_SCHOOL_TEXT_FORM = re.compile(
+    r'(?<!\w)교과서(?:\s+(?:국어|영어|수학|사회|과학|역사|도덕|음악|미술|체육)(?:\s|$|[0-9]))|'
+    r'(?:국어|영어|수학|사회|과학|역사|도덕)\s*교과서\s*$|'
+    r'(?<!\w)수능\s*(?:국어|영어|수학|과학|사회)(?:의\s*(?:기적|비법)|\s*(?:기출|실전|대비|완성|[0-9]+))|'
+    r'(?:국어|영어|수학|사회|과학)(?:생활|\s*교과)?(?:\s*\([^)]*\))?\s+(?:초[1-6]|중[1-3]|고[1-3])\s*$|'
+    r'(?<!\w)수능\s*(?:비법|실전|기출|대비)(?:론|\s|$)',
+    re.I,
+)
+_ADMIN_FORM = re.compile(
+    r'(?:채용|모집|입찰)\s*공고(?:\s*문)?\s*$|'
+    r'(?:수요|실태|현황)\s*조사\s*자료\s*집\s*$|'
+    r'(?:정책|사업|정책과제|정책\s*과제).{0,35}(?:성과\s*관리\s*방안|결과\s*보고\s*서|사업\s*계획)\s*$|'
+    r'정책\s*대안\s*도출\s*연구\s*$|'
+    r'(?:업무|행정)\s*(?:지침|매뉴얼)\s*$',
+    re.I,
+)
+_RESEARCH_REPORT_FORM = re.compile(
+    r'(?:현황\s*분석|정책\s*기획).{0,45}대안\s*도출\s*연구\s*$|'
+    r'(?:학술|학회)\s*(?:기록|논문|발표|자료)\s*집\s*(?:$|[:=])|'
+    r'(?:학술\s*대회|학술\s*회의)\s*(?:논문|발표|자료|초록)\s*집\s*(?:$|[:=])'
+)
+_AGENCY_NAME = re.compile(r'(?:정부|위원회|교육청|진흥원|평가원|연구원|지원청|공단|공사|부|청|시청|군청|구청)$')
+_ADMIN_PUBLICATION = re.compile(r'(?:자료집|성과\s*관리\s*방안|정책\s*대안\s*도출\s*연구|공고|사업\s*계획서|결과\s*보고서)\s*$')
+_INSTITUTIONAL_FORM = re.compile(r'(?:연구|분석|방안|계획|자료집|보고서)\s*$')
+
+
+def offered_form(title: str, subtitle: str = '') -> str | None:
+    title = unicodedata.normalize('NFKC', f'{title} {subtitle}')
+    # Catalogues may append a parallel title after " = ". Evaluate the
+    # Korean bibliographic title before that separator as well.
+    main_title = re.split(r'\s+=\s+', title, maxsplit=1)[0].strip()
+    if _SAMPLE_OFFER.search(title):
+        return 'sample offer'
+    key = _title_key(title)
+    if any(_title_key(word) in key for word in EXCLUDED_TITLE_KEYWORDS):
+        return 'excluded title keyword'
+    if any(pattern.search(key) for pattern in EXCLUDED_TITLE_PATTERNS):
+        return 'excluded title pattern'
+    if any(pattern.search(key) for pattern in CONDITIONAL_TITLE_PATTERNS):
+        return 'conditional study title pattern'
+    if (any(_title_key(word) in key for word in CONDITIONAL_TITLE_KEYWORDS)
+            and (is_study_material_title(title) or _EXAM_PREP.search(title) or _SCHOOL_TEXT_FORM.search(title))):
+        return 'conditional study title keyword'
+    if _ISSUE_FORM.search(title):
+        return 'periodical issue'
+    if (_DOCUMENT_FORM.search(main_title) or _ADMIN_FORM.search(main_title)
+            or _RESEARCH_REPORT_FORM.search(main_title)):
+        return 'document form'
+    if _EXAM_PREP.search(title) or _SCHOOL_TEXT_FORM.search(title) or is_study_material_title(title):
+        return 'study material'
+    return None
+
+
+def yes24_material(item: dict) -> MaterialDecision:
+    # YES24 documents goodsSortNm as a top-to-bottom, hyphen-joined path.
+    sort_path = clean_api_text(item.get('goodsSortNm'))
+    root, _, descendants = sort_path.partition('-')
+    labels = material_labels(item.get('goodsType'), sort_path, root)
+    nonbook_descendants = _NONBOOK - {'공연', '강연', '강좌', '음악', '논문', '보고서'}
+    path_labels = material_labels(descendants.replace('-', '>'))
+    category_parts = {re.sub(r'\s+', '', part).casefold() for segment in descendants.split('-')
+                      for part in re.split(r'[/·,]', segment) if part.strip()}
+    if category_parts & _ACADEMIC_CATEGORIES:
+        return deny('academic monograph category')
+    first_category = material_labels(descendants.split('-')[0])
+    if first_category & {'공연', '강연', '강좌', '논문', '보고서'}:
+        return deny('non-book category')
+    excluded_parts = _STUDY_CATEGORIES | {'초중고참고서', '어린이학습', '사전류', '어학연수', '애니피규어',
+        '피규어', '프라모델', '봉제인형', '굿즈', '문구', '캐릭터상품', '프로모델', '프라모델'}
+    if {'어린이', '청소년'} & category_parts and '학습법' in category_parts:
+        return deny('school study category')
+    if (labels & (_NONBOOK | _STUDY_CATEGORIES) or path_labels & (nonbook_descendants | _STUDY_CATEGORIES)
+            or category_parts & excluded_parts):
+        return deny('excluded product category')
+    segments = [re.sub(r'\s+', '', s).casefold() for s in descendants.split('-')]
+    if segments and (segments[0] in {'초중고참고서', '국어와외국어'}
+                     and len(segments) > 1 and
+                     (segments[0] != '국어와외국어' or segments[1] in
+                      {'영어', '일본어', '중국어', '프랑스어', '독일어', '사전류', '어학연수'})):
+        return deny('language or school study category')
+    title = clean_api_text(item.get('title'))
+    if _ACADEMIC_FORM.search(unicodedata.normalize('NFKC', title)):
+        return deny('academic monograph form')
+    # Preserve "/" inside the documented eBook classification label.
+    if reason := offered_form(title, clean_api_text(item.get('subTitle') or item.get('sub_title'))):
+        return deny(reason)
+    if '수험서/자격증' in labels | path_labels or is_study_material_title(title, clean_api_text(item.get('subTitle'))):
+        return deny('study material')
+    pages = clean_api_text(item.get('pages'))
+    has_pages = pages.isdecimal() and int(pages) > 0
+    if (not has_pages and re.match(r'^\s*\[예약\]', title) and
+            _PRODUCT_FORM.search(title) and re.search(r'(?:재판|재입고)\s*$', title)):
+        return deny('merchandise form')
+    # The broad BOOK search can return event listings; do not blacklist single words.
+    if _EVENT_LISTING.search(title) and not has_pages:
+        return deny('event listing')
+    normalized_title = unicodedata.normalize('NFKC', title)
+    if _PERIODICAL_DATE.search(normalized_title) and _PERIODICAL_PACKAGE.search(normalized_title):
+        return deny('periodical package')
+    # The level notation alone is not evidence; require a foreign-language
+    # category and a parenthesized language label as well.
+    if '외국도서' in labels and '제2외국어' in path_labels and _FOREIGN_LANGUAGE_LEVEL.search(normalized_title):
+        return deny('language course level')
+    reading_categories = _YES_READING_CATEGORIES | {'문학', '일반사회', '일반과학', '외국소설'}
+    if category_parts & reading_categories:
+        return ALLOW_BOOK
+    # A delivery format or ISBN alone does not identify the product.
+    if (not descendants and labels & _BOOK and clean_api_text(item.get('publisher')) and
+            clean_api_text(item.get('author')) and
+            (has_pages or isbn_to_isbn13(item.get('isbn13') or item.get('isbn10')))):
+        return ALLOW_BOOK
+    return unknown('no confirmed reading category')
+
+
+def yes24_is_book(item: dict, *, exclude_study: bool = False) -> bool:
+    return yes24_material(item).status == 'ALLOW'
+
+
+_STUDY_CONTEXT = re.compile(
+    r'수능|대학\s*수학\s*능력\s*시험|모의\s*고사|학력\s*평가|'
+    r'(?:초등|중등|고등)(?:학교)?\s*(?:(?:국어|영어|수학|사회|과학)\s*)?(?:[1-6]\s*학년|[1-6]\s*[-–]\s*[12](?!\d))|'
+    r'[초중고]\s*[1-6]\s*학년|정보\s*처리\s*(?:산업)?\s*기사|'
+    r'컴퓨터\s*활용\s*능력|한국사\s*능력\s*검정\s*시험|'
+    r'공무원|산업\s*안전\s*(?:산업)?\s*기사|'
+    r'(?<![a-z])(?:tokl|topik|toeic|toefl|ielts|jlpt|hsk|ncs|psat)(?![a-z])|'
+    r'(?:능력|인증|자격|검정|임용|채용)\s*(?:인증\s*)?시험|'
+    r'자격증|임용\s*고시|내신|중간\s*고사|기말\s*고사|단원\s*평가|'
+    r'시험\s*대비|수험|(?:초등|중등|고등)(?:학교)?\s*(?:국어|영어|수학|사회|과학)',
+    re.I,
+)
+_STUDY_FORM = re.compile(
+    r'기출\s*문제(?:\s*집|\s*해설|\s*모음)?|예상\s*문제|'
+    r'문제\s*집|학습\s*지|모의\s*고사|문제\s*풀이|'
+    r'(?<!\d)\d{2,4}\s*제(?![0-9가-힣])|'
+    r'\d+\s*회\s*분|(?:시험|수능|내신)\s*대비\s*(?:교재|기본서|실전서|요약집)'
+)
+_STUDY_MATERIAL_SUFFIX = re.compile(r'(?:기출|예상|실전|연습)\s*문제\s*집\s*$')
+
+
+_MOCK_EXAM_FORM = re.compile(
+    r'(?:실전|파이널|총결산|\d+\s*회)\s*모의\s*고사|'
+    r'모의\s*고사\s*[:·\s]+\s*(?:국어|수학|영어|사회|과학)\s*[AB]\s*형',
+    re.I,
+)
+_NLK_POLICY_REPORT = re.compile(
+    r'정책\s*(?:시행|추진|집행)\s*(?:결과|성과|평가)\s*보고서\s*$'
+)
+
+
+def is_study_material_title(title: str, subtitle: str = '') -> bool:
+    # Broad "book" classifications may include exam prep. Do not rely on
+    # publisher names or a generic subject word to identify it.
+    title = unicodedata.normalize('NFKC', title)
+    text = f"{title} {unicodedata.normalize('NFKC', subtitle)}"
+    if _STUDY_MATERIAL_SUFFIX.search(title) or _MOCK_EXAM_FORM.search(text):
+        return True
+    return any(context.end() <= form.start() or form.end() <= context.start()
+               for context in _STUDY_CONTEXT.finditer(text)
+               for form in _STUDY_FORM.finditer(text))
+
+
+def nlk_material(item: dict, audiobook: bool = False) -> MaterialDecision:
+    labels = material_labels(*(item.get(name) for name in (
+        'type_name', 'typeName', 'media_name', 'mediaName', 'menu_name', 'menuName', 'category',
+    )))
+    if labels & (_NONBOOK | _STUDY_CATEGORIES):
+        return deny('excluded material type')
+    academic_labels = material_labels(*(item.get(name) for name in (
+        'type_name', 'typeName', 'category', 'kdcName1s', 'kdc_name',
+    )))
+    if academic_labels & _ACADEMIC_CATEGORIES:
+        return deny('academic monograph category')
+    title = clean_api_text(item.get('title_info') or item.get('titleInfo') or item.get('title'))
+    if _ACADEMIC_FORM.search(unicodedata.normalize('NFKC', title)):
+        return deny('academic monograph form')
+    if reason := offered_form(title, clean_api_text(item.get('sub_title') or item.get('subTitle'))):
+        return deny(reason)
+    if _NLK_POLICY_REPORT.search(title):
+        return deny('policy report')
+    kind = material_labels(item.get('type_name'), item.get('typeName'))
+    if not kind & (_BOOK | {'일반도서', '일반단행본'}):
+        return unknown('missing book type')
+    media = material_labels(item.get('media_name'), item.get('mediaName'))
+    publisher = clean_api_text(item.get('pub_info') or item.get('pubInfo') or item.get('publisher'))
+    if _AGENCY_NAME.search(publisher) and _ADMIN_PUBLICATION.search(title):
+        return deny('institutional document')
+    if kind & {'오디오북', 'audiobook', '전자책', 'ebook', '단행본', '일반도서', '일반단행본'}:
+        return ALLOW_BOOK
+    if _AGENCY_NAME.search(publisher) and _INSTITUTIONAL_FORM.search(title):
+        return unknown('ambiguous institutional publication')
+    if media & {'전자책', '오디오북'}:
+        return ALLOW_BOOK
+    # Online records with a generic "book" type can include administrative
+    # documents. Require corroborating bibliographic metadata, not ISBN alone.
+    isbn = normalize_isbn13(item.get('isbn') or item.get('ISBN'))
+    year = clean_api_text(item.get('pub_year_info') or item.get('pubYearInfo') or item.get('pub_year'))
+    classification = clean_api_text(item.get('classNo') or item.get('class_no') or
+                                    item.get('kdcName1s') or item.get('kdc_name'))
+    supported_media = not media or bool(media & {'인쇄자료(책자형)', '컴퓨터파일', '멀티미디어'})
+    if supported_media and classification and ((isbn and (publisher or year)) or (publisher and year)):
+        return ALLOW_BOOK
+    return unknown('insufficient bibliographic evidence')
+
+
+def nlk_is_book(item: dict, audiobook: bool) -> bool:
+    return nlk_material(item, audiobook).status == 'ALLOW'
+
+
+class ProviderPage(list):
+    """Results and continuation from the raw page, before material filtering."""
+    def __init__(self, results=(), *, has_more=False):
+        super().__init__(results)
+        self.has_more = has_more
+
+
+def upstream_has_more(total, raw_count: int, page: int, page_size: int) -> bool:
+    value = clean_api_text(total)
+    return page * page_size < int(value) if value.isdecimal() else raw_count >= page_size
+
+
 def yes24_item(item: dict) -> dict:
     """Normalize one YES24 result; dimensions are the physical book dimensions in mm."""
     isbn = isbn_to_isbn13(item.get('isbn13') or item.get('isbn10'))
@@ -141,6 +496,7 @@ def yes24_item(item: dict) -> dict:
     category, genre = book_classification(*(item.get(key) for key in ('categoryPath', 'categoryName', 'categories', 'category', 'genreName', 'genre', 'subject', 'keywords')))
     return {
         'source': 'YES24', 'title': clean_api_text(item.get('title')),
+        'recordId': clean_api_text(item.get('itemId')),
         'author': author, 'translator': translator, 'category': category, 'genre': genre,
         'publisher': clean_api_text(item.get('publisher')),
         'isbn': isbn, 'publicationDate': publication_date(item.get('publishDate')),
@@ -153,23 +509,71 @@ def yes24_item(item: dict) -> dict:
     }
 
 
+class Yes24SearchHit(dict):
+    """Keep documented subtitle and all series names for matching, not for serialization."""
+    def __init__(self, item: dict):
+        super().__init__(yes24_item(item))
+        self.extra_titles = (item.get('subTitle'), *(
+            series.get('seriesName') for series in (item.get('series') or [])
+        ))
+
+
+def normalize_search_text(value) -> str:
+    text = unicodedata.normalize('NFKC', clean_api_text(value)).casefold()
+    # Ignore typography and spacing, but keep meaningful symbols in titles such as C++/C#.
+    return ''.join(character for character in text if character.isalnum() or character in '+#')
+
+
+def matches_book_search(book: dict, query: str, search_type: str) -> bool:
+    if search_type == 'author':
+        # Match each credited author independently; do not cross name boundaries or
+        # search the translator, publisher, or other display fields.
+        values = clean_api_text(book.get('author')).split(',')
+    else:
+        values = (book.get('title'), book.get('series'), *getattr(book, 'extra_titles', ()))
+    return any(query in normalize_search_text(value) for value in values)
+
+
 def yes24_books(query: str, page: int = 1, page_size: int = 10) -> list[dict]:
     key = os.getenv('YES24_API_KEY', '').strip()
-    if not key: return []
-    url = 'https://apis.yes24.com/v1/goods/itemList?' + urlencode({
-        'query': query, 'category': 'BOOK', 'sort': 'RELATION', 'page': page, 'pageSize': page_size, 'detail': 'Y',
-    })
-    response = request_json(url, {'X-Api-Key': key})
-    if not response.get('success'): return []
-    items = response.get('data', {}).get('items', [])
-    return [book for book in (yes24_item(item) for item in items) if book['title']]
-
-
-
-
-
-
-
+    if not key: return ProviderPage()
+    results = []
+    has_more = False
+    errors = []
+    completed = 0
+    exact_isbn = bool(valid_isbn(query))
+    # The documented endpoint accepts one category per request.
+    for category in ('BOOK', 'FOREIGN', 'EBOOK'):
+        url = 'https://apis.yes24.com/v1/goods/itemList?' + urlencode({
+            'query': query, 'category': category, 'sort': 'RELATION', 'page': page,
+            'pageSize': page_size, 'detail': 'Y',
+        })
+        try:
+            response = request_json(url, {'X-Api-Key': key})
+        except HTTPError as error:
+            if error.code == 404:
+                completed += 1
+            else:
+                errors.append(error)
+                if error.code in (401, 403, 429): break
+            continue
+        except (OSError, ValueError) as error:
+            errors.append(error)
+            break
+        if not response.get('success'):
+            continue
+        completed += 1
+        data = response.get('data') or {}
+        items = data.get('items') or []
+        has_more |= upstream_has_more(data.get('totalCount'), len(items), page, page_size)
+        for item in items:
+            title = clean_api_text(item.get('title'))
+            if not title or not yes24_is_book(item, exclude_study=not exact_isbn):
+                continue
+            results.append(Yes24SearchHit(item))
+    if errors and not completed:
+        raise errors[0]
+    return ProviderPage(results, has_more=has_more)
 
 
 def yes24_book_by_isbn(isbn: str) -> dict | None:
@@ -186,7 +590,8 @@ def yes24_book_by_isbn(isbn: str) -> dict | None:
     data = response.get('data', {})
     candidates = ([data['item']] if data.get('item') else []) + data.get('items', [])
     matches = [yes24_item(item) for item in candidates
-               if (candidate_isbn := isbn_to_isbn13(item.get('isbn13') or item.get('isbn10')))
+               if yes24_is_book(item)
+               and (candidate_isbn := isbn_to_isbn13(item.get('isbn13') or item.get('isbn10')))
                and candidate_isbn == normalized_isbn]
     return matches[0] if len(matches) == 1 else None
 
@@ -205,9 +610,28 @@ def nested_nl_records(value) -> list[dict]:
 
 def nl_books(query: str, search_type: str = 'title', page: int = 1, page_size: int = 10) -> list[dict]:
     key = os.getenv('NLK_OPENAPI_KEY', '').strip()
-    if not key: return []
+    if not key or (page - 1) * page_size >= 500:
+        return ProviderPage()
+    books = nlk_material_page(key, query, search_type, page, page_size)
+    # ISBN stays on the existing exact match path. An audiobook-only exact match
+    # may be looked up once when the book category did not return the edition.
+    if search_type == 'isbn' and any(book['isbn'] == isbn_to_isbn13(query) for book in books):
+        return books
+    try:
+        audio = nlk_material_page(key, query, search_type, page, page_size, audiobook=True)
+    except (OSError, ValueError, ElementTree.ParseError):
+        if not books:
+            raise
+        return books
+    return ProviderPage([*books, *audio], has_more=books.has_more or audio.has_more)
+
+
+def nlk_material_page(key: str, query: str, search_type: str, page: int, page_size: int,
+                      *, audiobook: bool = False) -> ProviderPage:
     common = {'key': key, 'apiType': 'json', 'pageNum': page, 'pageSize': page_size,
-              'category': '도서', 'sort': 'ititle'}
+              'category': '멀티미디어' if audiobook else '도서', 'sort': 'ititle'}
+    if audiobook:
+        common['lnbTypeName'] = '오디오북'
     if search_type == 'isbn':
         params = urlencode({**common, 'detailSearch': 'true', 'isbnOp': 'isbn', 'isbnCode': query})
     else:
@@ -220,15 +644,20 @@ def nl_books(query: str, search_type: str = 'title', page: int = 1, page_size: i
     try:
         payload=json.loads(raw)
         records=nested_nl_records(payload)
+        total = payload.get('total') if isinstance(payload, dict) else None
     except json.JSONDecodeError:
         root=ElementTree.fromstring(raw)
+        total = next((node.text for node in root.iter() if node.tag.split('}')[-1] == 'total'), None)
         records=[{child.tag.split('}')[-1]:''.join(child.itertext()) for child in row}
                  for row in root.iter() if any(child.tag.split('}')[-1] in ('title_info','titleInfo') for child in row)]
     results=[]
     for item in records:
+        if not nlk_is_book(item, audiobook): continue
         pick=lambda *names: next((item[name] for name in names if item.get(name)), '')
         title=clean_api_text(pick('title_info','titleInfo','title'))
         if not title: continue
+        if search_type != 'isbn' and (is_study_material_title(title) or _NLK_POLICY_REPORT.search(title)):
+            continue
         year=clean_api_text(pick('pub_year_info','pubYearInfo','pub_year'))
         author, translator = contributor_names(pick('author_info','authorInfo','author'))
         category, genre = book_classification(*(item.get(key) for key in ('category', 'categoryName', 'genre', 'genreName', 'subject', 'subject_info', 'kdc_name')))
@@ -247,7 +676,8 @@ def nl_books(query: str, search_type: str = 'title', page: int = 1, page_size: i
             'sideCoverUrl':clean_api_text(pick('sideCover','side_cover','sideCoverUrl','side_cover_url')),
             **nlk_dimensions(pick('BOOK_SIZE', 'book_size', 'bookSize', 'bookSizeInfo', 'size') if isbn13 else None),
             'url':''})
-    return results
+    return ProviderPage(results, has_more=page * page_size < 500 and
+                        upstream_has_more(total, len(records), page, page_size))
 
 
 def merge_dimensions(target: dict, supplement: dict) -> None:
@@ -330,59 +760,59 @@ def search_books(q: str = Query(min_length=2, max_length=100), search_type: str 
         return {'provider': 'national-library' if not errors else None, 'fallback': True,
                 'results': [], 'page': page, 'has_more': False,
                 'message': '검색 결과가 없어요.' if not errors else 'ISBN 검색을 불러오지 못했어요.'}
+    normalized_query = normalize_search_text(query)
+    if not any(character.isalnum() for character in normalized_query):
+        return {'provider':None,'fallback':True,'results':[],'page':page,'has_more':False,
+                'message':'제목이나 저자명을 입력해 주세요.'}
     yes_results = []
-    if search_type != 'isbn' and os.getenv('YES24_API_KEY', '').strip():
+    nl_results = []
+    if os.getenv('YES24_API_KEY', '').strip():
         try:
             yes_results = yes24_books(search_query, page, page_size)
-        except (HTTPError, URLError, OSError, ValueError, ElementTree.ParseError):
+        except (OSError, ValueError):
             errors.append('YES24 검색에 실패했어요.')
-    if os.getenv('NLK_OPENAPI_KEY','').strip():
+    if os.getenv('NLK_OPENAPI_KEY', '').strip():
         try:
             nl_results = nl_books(search_query, search_type) if page == 1 and page_size == 10 else nl_books(search_query, search_type, page, page_size)
-            if search_type == 'isbn':
-                for book in nl_results: book['isbn'] = isbn_to_isbn13(book.get('isbn', ''))
-                nl_results = [book for book in nl_results if book.get('isbn') == search_query]
-            results = yes_results + nl_results
-            # Supplement only the exact edition, keeping YES24's available dimensions.
-            by_isbn = {isbn_to_isbn13(b.get('isbn', '')): b for b in yes_results
-                       if isbn_to_isbn13(b.get('isbn', ''))}
-            for nlk in nl_results:
-                if (match := by_isbn.get(isbn_to_isbn13(nlk.get('isbn', '')))) is not None:
-                    merge_dimensions(match, nlk)
-            seen = set()
-            deduped = []
-            for book in results:
-                isbn13 = isbn_to_isbn13(book.get('isbn', ''))
-                if isbn13:
-                    identity = ('isbn', isbn13)
-                elif book.get('recordId') and book.get('source') == '국립중앙도서관':
-                    identity = ('nlk-record', book['recordId'])
-                else:
-                    # Without an ISBN there is no reliable edition identity.
-                    identity = ('unidentified', len(deduped))
-                if identity not in seen:
-                    seen.add(identity)
-                    deduped.append(book)
-            norm = lambda value: re.sub(r'\s+', '', clean_api_text(value)).casefold()
-            if search_type == 'title':
-                deduped.sort(key=lambda b: norm(b.get('title')) != norm(query))
-            elif search_type == 'author':
-                deduped.sort(key=lambda b: norm(b.get('author')) != norm(query))
-            # If YES24 already filled this page, keep its relevance-ranked page. Otherwise
-            # append NLK supplements; ISBN-distinct editions remain separate results.
-            if deduped:
-                return {'provider':'yes24' if yes_results else 'national-library',
-                        'fallback': not bool(yes_results), 'results':deduped,
-                        'page':page, 'has_more':len(yes_results) >= page_size or len(nl_results) >= page_size,
-                        'message':''}
-        except (HTTPError,URLError,OSError,ValueError,ElementTree.ParseError):
+        except (OSError, ValueError, ElementTree.ParseError):
             errors.append('국립중앙도서관 보조 검색에도 실패했어요.')
-    if yes_results:
-        norm = lambda value: re.sub(r'\s+', '', clean_api_text(value)).casefold()
-        if search_type == 'title': yes_results.sort(key=lambda b: norm(b.get('title')) != norm(query))
-        if search_type == 'author': yes_results.sort(key=lambda b: norm(b.get('author')) != norm(query))
-        return {'provider':'yes24','fallback':False,'results':yes_results,'page':page,
-                'has_more':len(yes_results) >= page_size,'message':''}
+
+    # Use raw upstream pagination so a filtered/deduplicated page cannot hide later books.
+    has_more = any(getattr(rows, 'has_more', len(rows) >= page_size)
+                   for rows in (yes_results, nl_results))
+    yes_results = [book for book in yes_results if matches_book_search(book, normalized_query, search_type)]
+    relevant_nlk = [book for book in nl_results if matches_book_search(book, normalized_query, search_type)]
+    by_isbn = {}
+    for book in yes_results:
+        if isbn13 := isbn_to_isbn13(book.get('isbn', '')):
+            by_isbn.setdefault(isbn13, book)
+    for nlk in nl_results:
+        if (match := by_isbn.get(isbn_to_isbn13(nlk.get('isbn', '')))) is not None:
+            merge_dimensions(match, nlk)
+
+    seen = set()
+    results = []
+    for book in [*yes_results, *relevant_nlk]:
+        if isbn13 := isbn_to_isbn13(book.get('isbn', '')):
+            identity = ('isbn', isbn13)
+        elif book.get('recordId') and book.get('source'):
+            identity = ('provider-record', book['source'], book['recordId'])
+        else:
+            identity = None  # Do not merge unidentified editions.
+        if identity is None or identity not in seen:
+            results.append(book)
+            if identity is not None:
+                seen.add(identity)
+
+    if search_type == 'title':
+        results.sort(key=lambda book: normalize_search_text(book.get('title')) != normalized_query)
+    else:
+        results.sort(key=lambda book: all(normalize_search_text(name) != normalized_query
+                                          for name in clean_api_text(book.get('author')).split(',')))
+    if results or has_more:
+        return {'provider':'yes24' if yes_results else 'national-library' if relevant_nlk else None,
+                'fallback': not bool(yes_results), 'results':results, 'page':page,
+                'has_more':has_more, 'message':'' if results else '이 페이지에 일치하는 도서가 없어요. 더 보기로 다음 결과를 확인할 수 있어요.'}
     return {'provider':None,'fallback':True,'results':[],'page':page,'has_more':False,
             'message':'검색 결과가 없어요. 직접 도서 정보를 입력해 등록할 수 있어요.' if not errors else '검색 서비스를 불러오지 못했어요.'}
 
