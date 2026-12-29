@@ -52,7 +52,7 @@ export default function AccountPanel({
                                 .finally(() => setAuthBusy(false));
                         }}>
                         <Icon name='logout' size={16} />
-                        {busy ? '로그아웃 중…' : '로그아웃'}
+                        {busy || authBusy ? '로그아웃 중…' : '로그아웃'}
                     </button>
                 </div>
             </>

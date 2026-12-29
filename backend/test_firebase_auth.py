@@ -1,34 +1,88 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
+import json
+import time
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import patch
 
 from fastapi import HTTPException
+from cryptography.hazmat.primitives import serialization
+from cryptography.hazmat.primitives.asymmetric import rsa
+from google.auth import crypt, jwt, exceptions
 from starlette.requests import Request
 
 from . import storage
 from .accounts import _auth_attempts
 from .main import app
 from .test_api import Browser
-from .firebase_auth import verify_bearer
+from .firebase_auth import certificate_request, verify_bearer
 
 
 class FirebaseTokenTests(TestCase):
+    @classmethod
+    def setUpClass(cls):
+        key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+        private = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
+                                    serialization.NoEncryption())
+        public = key.public_key().public_bytes(serialization.Encoding.PEM,
+                                               serialization.PublicFormat.SubjectPublicKeyInfo)
+        cls.signer = crypt.RSASigner.from_string(private, key_id='test-key')
+        cls.certs = json.dumps({'test-key': public.decode()}).encode()
+
+    def setUp(self):
+        self.enterContext(patch.dict('backend.firebase_auth._certificates', {}, clear=True))
+        self.enterContext(patch.dict('os.environ', {
+            'FIREBASE_PROJECT_ID': 'test-project', 'VITE_FIREBASE_PROJECT_ID': 'test-project'
+        }))
+        response = type('Response', (), {'status': 200, 'data': self.certs})()
+        self.enterContext(patch('backend.firebase_auth.GoogleRequest',
+                                return_value=lambda *args, **kwargs: response))
+
     def request(self, header):
         return Request({'type': 'http', 'headers': [(b'authorization', header.encode())]})
 
-    @patch('backend.firebase_auth.firebase_app', return_value=object())
-    @patch('firebase_admin.auth.verify_id_token', return_value={'uid': 'verified'})
-    def test_verifies_token_and_revocation(self, verify, app):
-        self.assertEqual(verify_bearer(self.request('Bearer token'))['uid'], 'verified')
-        self.assertTrue(verify.call_args.kwargs['check_revoked'])
+    def token(self, **overrides):
+        now = int(time.time())
+        claims = {'aud': 'test-project', 'iss': 'https://securetoken.google.com/test-project',
+                  'sub': 'verified', 'iat': now - 10, 'exp': now + 600}
+        return jwt.encode(self.signer, {**claims, **overrides}).decode()
 
-    @patch('backend.firebase_auth.firebase_app', return_value=object())
-    @patch('firebase_admin.auth.verify_id_token', side_effect=ValueError('invalid'))
-    def test_invalid_token_is_rejected(self, verify, app):
-        with self.assertRaises(HTTPException) as error:
-            verify_bearer(self.request('Bearer invalid'))
-        self.assertEqual(error.exception.status_code, 401)
+    def test_signed_token_uses_subject(self):
+        self.assertEqual(verify_bearer(self.request('Bearer ' + self.token(uid='untrusted')))['uid'], 'verified')
+
+    def test_invalid_claims_rejected(self):
+        now = int(time.time())
+        for claims in ({'aud': 'other'}, {'iss': 'https://securetoken.google.com/other'},
+                       {'sub': ''}, {'sub': 'x' * 129}, {'exp': now - 1}, {'iat': now + 600}):
+            with self.subTest(claims=claims), self.assertRaises(HTTPException) as error:
+                verify_bearer(self.request('Bearer ' + self.token(**claims)))
+            self.assertEqual(error.exception.status_code, 401)
+
+    def test_invalid_signature_and_header_rejected(self):
+        token = self.token()
+        for header in ('Bearer invalid', 'Basic token', 'Bearer ' + token[:-8] + 'AAAAAAAA'):
+            with self.subTest(header=header[:6]), self.assertRaises(HTTPException) as error:
+                verify_bearer(self.request(header))
+            self.assertEqual(error.exception.status_code, 401)
+
+    def test_transport_and_project_configuration_fail_closed(self):
+        with patch('backend.firebase_auth.id_token.verify_firebase_token',
+                   side_effect=exceptions.TransportError()), self.assertRaises(HTTPException) as error:
+            verify_bearer(self.request('Bearer token'))
+        self.assertEqual(error.exception.status_code, 503)
+        with patch.dict('os.environ', {'VITE_FIREBASE_PROJECT_ID': 'other'}), self.assertRaises(HTTPException) as error:
+            verify_bearer(self.request('Bearer token'))
+        self.assertEqual(error.exception.status_code, 503)
+
+    def test_public_certificates_respect_cache_headers(self):
+        response = type('Response', (), {
+            'status': 200, 'data': self.certs, 'headers': {'cache-control': 'public, max-age=60'}
+        })()
+        with patch('backend.firebase_auth.GoogleRequest') as transport:
+            transport.return_value.return_value = response
+            certificate_request('https://example.invalid/certs')
+            certificate_request('https://example.invalid/certs')
+            self.assertEqual(transport.return_value.call_count, 1)
 
 
 class FirebaseBridgeTests(IsolatedAsyncioTestCase):

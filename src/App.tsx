@@ -10,6 +10,7 @@ import BookCoverCalendar from './pages/calendar/CalendarPage';
 import Icon from './components/Icon';
 import WorkspaceDialog from './components/WorkspaceDialog';
 import { useWorkspace } from './lib/useWorkspace';
+import { authMessage, firebaseAuth, firebaseSignOut } from './lib/firebaseAuth';
 import { useTheme } from './lib/useTheme';
 import { sectionLabels, type Dialog, type Section } from './types';
 import './index.css';
@@ -26,6 +27,7 @@ export default function App() {
     const [section, setSection] = useState<Section>(currentSection);
     const [dialog, setDialog] = useState<Dialog>(null);
     const [menuOpen, setMenuOpen] = useState(false);
+    const [signOutError, setSignOutError] = useState('');
     const { dark, theme, choose, busy, message } = useTheme(data);
     const sectionName = sectionLabels[section];
     useEffect(() => {
@@ -124,6 +126,13 @@ export default function App() {
                         <div className='noticePanel' role='alert'>
                             {error}
                             <button onClick={() => refresh().catch(() => {})}>다시 불러오기</button>
+                            {firebaseAuth?.currentUser && (
+                                <button onClick={() => {
+                                    setSignOutError('');
+                                    void firebaseSignOut().catch(cause => setSignOutError(authMessage(cause)));
+                                }}>로그아웃</button>
+                            )}
+                            {signOutError && <span>{signOutError}</span>}
                         </div>
                     )}
                     {data && section === 'library' && (
