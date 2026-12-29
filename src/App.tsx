@@ -1,21 +1,19 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import Sidebar from './components/Sidebar';
 import ThemeControl from './components/ThemeControl';
-import Library from './pages/library/LibraryPage';
-import Archive from './pages/archive/ArchivePage';
-import Home from './pages/home/HomePage';
-import Records from './pages/records/RecordsPage';
-import Statistics from './pages/statistics/StatisticsPage';
-import BookCoverCalendar from './pages/calendar/CalendarPage';
+const Library = lazy(() => import('./pages/library/LibraryPage'));
+const Archive = lazy(() => import('./pages/archive/ArchivePage'));
+const Home = lazy(() => import('./pages/home/HomePage'));
+const Records = lazy(() => import('./pages/records/RecordsPage'));
+const Statistics = lazy(() => import('./pages/statistics/StatisticsPage'));
+const BookCoverCalendar = lazy(() => import('./pages/calendar/CalendarPage'));
 import Icon from './components/Icon';
-import WorkspaceDialog from './components/WorkspaceDialog';
+const WorkspaceDialog = lazy(() => import('./components/WorkspaceDialog'));
 import { useWorkspace } from './lib/useWorkspace';
 import { authMessage, firebaseAuth, firebaseSignOut } from './lib/firebaseAuth';
 import { useTheme } from './lib/useTheme';
 import { sectionLabels, type Dialog, type Section } from './types';
 import './index.css';
-import './pages/library/css/library.css';
-import './pages/home/css/home.css';
 function currentSection(): Section {
     const route = window.location.hash.slice(1);
     return Object.prototype.hasOwnProperty.call(sectionLabels, route)
@@ -135,6 +133,7 @@ export default function App() {
                             {signOutError && <span>{signOutError}</span>}
                         </div>
                     )}
+                    <Suspense fallback={<div className='loadingPanel' role='status'>페이지를 불러오고 있어요…</div>}>
                     {data && section === 'library' && (
                         <Library
                             data={data}
@@ -155,6 +154,7 @@ export default function App() {
                     {data && section === 'calendar' && (
                         <BookCoverCalendar data={data} onDialog={setDialog} />
                     )}
+                    </Suspense>
                     {!data && !error && (
                         <div className='loadingPanel' role='status'>
                             서재를 펼치고 있어요…
@@ -185,13 +185,15 @@ export default function App() {
                 {message}
             </span>
             {data && dialog && (
-                <WorkspaceDialog
-                    data={data}
-                    dialog={dialog}
-                    onDialog={setDialog}
-                    onClose={() => setDialog(null)}
-                    refresh={refresh}
-                />
+                <Suspense fallback={null}>
+                    <WorkspaceDialog
+                        data={data}
+                        dialog={dialog}
+                        onDialog={setDialog}
+                        onClose={() => setDialog(null)}
+                        refresh={refresh}
+                    />
+                </Suspense>
             )}
         </div>
     );
