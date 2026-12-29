@@ -972,6 +972,17 @@
     font-weight: 650;
     cursor: pointer;
 }
+.modalSegments.modalEditorTabs {
+    gap: 8px;
+    border: 0;
+    border-radius: 0;
+    padding: 0;
+    background: transparent;
+}
+.modalEditorTabs button[aria-selected='false'] {
+    border-color: var(--color-border, #dbe2ea);
+    background: var(--color-bg, #f2f5f8);
+}
 .modalSegments button[aria-pressed='true'] {
     background: var(--color-surface, #fff);
     border-color: var(--color-border, #dbe2ea);
@@ -1022,6 +1033,11 @@
 .workspaceModal .modalButton {
     font-size: 1.3rem;
 }
+.workspaceModal #bookInfoPanel .imageUrlActions > .modalButton {
+    min-height: 28px;
+    padding: 4px 5px;
+    font-size: 1.1rem;
+}
 .workspaceModal :is(.modalHint, .modalEmpty, .modalProse) {
     font-size: 1.4rem;
 }
@@ -1034,8 +1050,14 @@
 .workspaceModal .modalRatingValue {
     font-size: 1.2rem;
 }
-.workspaceModal .modalField label {
+.workspaceModal .modalField label,
+.workspaceModal #bookInfoPanel .imageUrlField > strong,
+.workspaceModal #bookLogPanel .modalPropertyRow > span:first-child {
     font-size: 1.2rem;
+    font-weight: 700;
+}
+.workspaceModal #bookLogPanel .modalPropertyRow > span:first-child {
+    color: inherit;
 }
 .workspaceModal .modalField :is(input, textarea, select) {
     font-size: 1.4rem;
@@ -1124,6 +1146,130 @@
 }
 .recordDropdownMenu button:is(:hover, .is-active, [aria-selected='true']) {
     background: color-mix(in srgb, var(--color-primary) 14%, var(--color-surface));
+}
+
+.bookSearchPanel {
+    display: grid;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--color-border);
+    border-radius: 10px;
+    background: var(--color-surface);
+}
+.bookSearchPanel > div:first-child strong {
+    display: block;
+    margin-top: 3px;
+}
+.bookSearchPanel > div:first-child p:last-child {
+    margin-top: 3px;
+    color: var(--color-muted);
+    font-size: 1.2rem;
+}
+.bookSearchForm {
+    display: flex;
+    gap: 8px;
+}
+.bookSearchForm input {
+    flex: 1;
+    min-width: 0;
+    min-height: 42px;
+    padding: 9px 10px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    background: var(--color-bg);
+    color: var(--color-text);
+    font: inherit;
+}
+.bookSearchForm input:hover,
+.bookSearchForm input:focus {
+    background: var(--color-bg);
+    border-color: var(--color-primary);
+}
+.bookSearchForm .modalButton {
+    flex-shrink: 0;
+}
+.bookSearchMessage {
+    margin: 0;
+    color: var(--color-muted);
+    font-size: 1.2rem;
+}
+.bookSearchResults {
+    display: grid;
+    gap: 7px;
+    max-height: 260px;
+    overflow: auto;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.bookSearchResults li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+.bookSearchPick {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--color-text);
+    text-align: start;
+    cursor: pointer;
+}
+.bookSearchCoverFrame {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 60px;
+    flex: 0 0 44px;
+    overflow: hidden;
+    background: var(--color-bg);
+}
+.bookSearchCoverFrame img {
+    display: block;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
+    flex-shrink: 0;
+    object-fit: contain;
+    object-position: center;
+    border-radius: 2px;
+}
+.bookSearchPick > span {
+    display: grid;
+    gap: 3px;
+    min-width: 0;
+}
+.bookSearchPick strong,
+.bookSearchPick small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.bookSearchPick small {
+    color: var(--color-muted);
+    font-size: 1.1rem;
+}
+.bookSearchSource {
+    flex-shrink: 0;
+    font-size: 1.1rem;
+    color: var(--color-primary);
+}
+@media (max-width: 600px) {
+    .bookSearchResults li {
+        align-items: flex-start;
+    }
+    .bookSearchSource {
+        font-size: 1rem;
+    }
 }
 
 .workspaceModal .modalBody:has(.bookSearchPanel) {
@@ -1220,6 +1366,9 @@
 }
 .workspaceModal .modalSegments button {
     font-size: 1.3rem;
+}
+.workspaceModal .modalSegments.modalEditorTabs button {
+    font-size: 1.5rem;
 }
 
 .modalBookProfile {

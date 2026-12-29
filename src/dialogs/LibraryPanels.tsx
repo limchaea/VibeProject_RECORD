@@ -325,8 +325,7 @@ export function BookDetail({
     const legacyThoughts = journalEntries.filter((item) => item.kind === 'thought');
     const latestPage = sessions.find((item) => item.page !== null)?.page ?? book.currentPage;
     const publicationYear = Number(book.publicationDate.slice(0, 4)) || null;
-    const legacyPublicationYear =
-        book.year === publicationYear && !book.startDate && !book.endDate;
+    const legacyPublicationYear = book.year === publicationYear && !book.startDate && !book.endDate;
     const readingYear = legacyPublicationYear ? null : book.year;
     const counts: Record<View, number> = {
         all:
@@ -354,19 +353,31 @@ export function BookDetail({
         ['Genre', book.genre],
         ['Series', book.series],
         ['Language', book.language],
-        ['Pages', Number.isFinite(book.totalPages) && book.totalPages > 0 ? `${book.totalPages.toLocaleString('en-US')} pages` : ''],
+        [
+            'Pages',
+            Number.isFinite(book.totalPages) && book.totalPages > 0
+                ? `${book.totalPages.toLocaleString('en-US')} pages`
+                : '',
+        ],
         ['URL', book.url],
     ];
     const hasProfileValue = (value: string | number | null | undefined) =>
         value != null && (typeof value !== 'string' || value.trim() !== '');
     const visibleProfile = profile.filter((_, index) => {
-        const rowStart = index - index % 2;
+        const rowStart = index - (index % 2);
         return hasProfileValue(profile[rowStart][1]) || hasProfileValue(profile[rowStart + 1]?.[1]);
     });
     const hasTotalPages = Number.isFinite(book.totalPages) && book.totalPages > 0;
-    const progressPage = hasTotalPages ? Math.max(0, Math.min(Number.isFinite(latestPage) ? latestPage ?? 0 : 0, book.totalPages)) : 0;
+    const progressPage = hasTotalPages
+        ? Math.max(
+              0,
+              Math.min(Number.isFinite(latestPage) ? (latestPage ?? 0) : 0, book.totalPages),
+          )
+        : 0;
     const progressPercent = hasTotalPages
-        ? progressPage >= book.totalPages ? 100 : Math.min(99, Math.round((progressPage / book.totalPages) * 100))
+        ? progressPage >= book.totalPages
+            ? 100
+            : Math.min(99, Math.round((progressPage / book.totalPages) * 100))
         : 0;
     const addRecord = () => {
         if (
@@ -382,41 +393,65 @@ export function BookDetail({
         <>
             <section className='modalBookProfile' aria-label='Book information'>
                 <div className='modalBookHero'>
-                    <div
-                        className='modalBookStamp modalBookCoverFrame'
-                        aria-hidden='true'>
-                        <BookCoverImage book={book} alt='' loading='lazy' referrerPolicy='no-referrer'
-                            physicalRatio={book.coverWidthMm && book.coverHeightMm ? book.coverWidthMm / book.coverHeightMm : undefined}
-                            fallback={<Icon name='book' size={25} />} />
+                    <div className='modalBookStamp modalBookCoverFrame' aria-hidden='true'>
+                        <BookCoverImage
+                            book={book}
+                            alt=''
+                            loading='lazy'
+                            referrerPolicy='no-referrer'
+                            physicalRatio={
+                                book.coverWidthMm && book.coverHeightMm
+                                    ? book.coverWidthMm / book.coverHeightMm
+                                    : undefined
+                            }
+                            fallback={<Icon name='book' size={25} />}
+                        />
                     </div>
                 </div>
                 <div className='modalBookDetails'>
-                        <div className='modalBookInfoSection'>
-                            <h4>Book Info.</h4>
-                            <dl className='modalBookFacts'>
-                                {visibleProfile.map(([label, value]) => {
-                                    const hide = ['Translator', 'Series', 'Language'].includes(label) && !hasProfileValue(value);
-                                    return <div key={label} className={hide ? 'modalBookFactEmpty' : undefined} aria-hidden={hide || undefined}>
+                    <div className='modalBookInfoSection'>
+                        <h4>Book Info.</h4>
+                        <dl className='modalBookFacts'>
+                            {visibleProfile.map(([label, value]) => {
+                                const hide =
+                                    ['Translator', 'Series', 'Language'].includes(label) &&
+                                    !hasProfileValue(value);
+                                return (
+                                    <div
+                                        key={label}
+                                        className={hide ? 'modalBookFactEmpty' : undefined}
+                                        aria-hidden={hide || undefined}>
                                         <dt>{label}</dt>
                                         <dd>
-                                            {label === 'URL' && typeof value === 'string' && value ? (
+                                            {label === 'URL' &&
+                                            typeof value === 'string' &&
+                                            value ? (
                                                 <a href={value} target='_blank' rel='noreferrer'>
                                                     Open link ↗
                                                 </a>
                                             ) : (
-                                                value ?? ''
+                                                (value ?? '')
                                             )}
                                         </dd>
-                                    </div>;
-                                })}
-                            </dl>
-                        </div>
+                                    </div>
+                                );
+                            })}
+                        </dl>
+                    </div>
                     <section className='modalBookLog' aria-label='Book Log'>
                         <h4>Book Log</h4>
                         <div className='modalBookLogMeta'>
                             <div>
                                 <span>Format</span>
-                                <strong>{({ 'Physical Book': '종이책', 'E-book': '전자책', Audiobook: '오디오북' } as Record<string, string>)[readingFormat(book.format)] ?? ''}</strong>
+                                <strong>
+                                    {(
+                                        {
+                                            'Physical Book': '종이책',
+                                            'E-book': '전자책',
+                                            Audiobook: '오디오북',
+                                        } as Record<string, string>
+                                    )[readingFormat(book.format)] ?? ''}
+                                </strong>
                             </div>
                             <div>
                                 <span>Reading Year</span>
@@ -427,16 +462,30 @@ export function BookDetail({
                             <div className='modalBookLogProgressHeading'>
                                 <span>Reading Progress</span>
                             </div>
-                            {hasTotalPages && <progress max={book.totalPages} value={progressPage} aria-label='Reading progress' />}
+                            {hasTotalPages && (
+                                <progress
+                                    max={book.totalPages}
+                                    value={progressPage}
+                                    aria-label='Reading progress'
+                                />
+                            )}
                             <div className='modalBookProgressValues'>
-                                <small>{hasTotalPages ? `${progressPage} / ${book.totalPages} pages` : ''}</small>
+                                <small>
+                                    {hasTotalPages
+                                        ? `${progressPage} / ${book.totalPages} pages`
+                                        : ''}
+                                </small>
                                 <small>{hasTotalPages ? `${progressPercent}%` : ''}</small>
                             </div>
                         </div>
                         <div className='modalBookLogRating'>
                             <span>Rating</span>
                             <div aria-label={`${book.rating ?? 0} out of 5 stars`}>
-                                <span aria-hidden='true'>{Array.from({ length: 5 }, (_, index) => index < (book.rating ?? 0) ? '★' : '☆').join(' ')}</span>
+                                <span aria-hidden='true'>
+                                    {Array.from({ length: 5 }, (_, index) =>
+                                        index < (book.rating ?? 0) ? '★' : '☆',
+                                    ).join(' ')}
+                                </span>
                                 <strong>{book.rating ?? 0}/5</strong>
                             </div>
                         </div>
@@ -1242,6 +1291,12 @@ export function BookEditor({
     }
     async function applySearchResult(searchResult: ApiBookResult) {
         const result = searchResult;
+        if (lookupTimer.current) clearTimeout(lookupTimer.current);
+        const sameEdition = dimensionIsbn.current === editionIsbn(result.isbn);
+        setIsbnInput(result.isbn || '');
+        dimensionIsbn.current = editionIsbn(result.isbn);
+        lookupDone.current = '';
+        setIsbnMessage('');
         setGuidePages(result.totalPages ?? 0);
         publicationYearOnly.current = /^\d{4}$/.test(result.publicationDate)
             ? result.publicationDate
@@ -1260,6 +1315,11 @@ export function BookEditor({
             description: result.description,
             url: result.url,
         };
+        setSpineText((old) => ({
+            title: result.title || old.title,
+            author: result.author || old.author,
+            publisher: result.publisher || old.publisher,
+        }));
         const matchOption = (value: string | undefined, options: string[]) =>
             options.find(
                 (option) => option.toLocaleLowerCase() === value?.trim().toLocaleLowerCase(),
@@ -1267,6 +1327,7 @@ export function BookEditor({
         if (!category) setCategory(matchOption(result.category, categories));
         if (!genre) setGenre(matchOption(result.genre, genres));
         for (const [name, value] of Object.entries(values)) {
+            if (name === 'isbn') continue;
             if (!value && name !== 'url' && name !== 'publicationDate') continue;
             const field = formRef.current?.elements.namedItem(name);
             if (
@@ -1306,14 +1367,9 @@ export function BookEditor({
     }
     async function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const read = formValues(event.currentTarget);
-        if (lookupTimer.current) clearTimeout(lookupTimer.current);
-        const sameEdition = dimensionIsbn.current === editionIsbn(result.isbn);
-        setIsbnInput(result.isbn || '');
-        dimensionIsbn.current = editionIsbn(result.isbn);
-        lookupDone.current = '';
-        setIsbnMessage('');
-        const errors = controlIssues(event.currentTarget);
+        const form = event.currentTarget;
+        const read = formValues(form);
+        const errors = controlIssues(form);
         const title = read('title').trim();
         const author = read('author').trim();
         const totalPages = Number(read('totalPages'));
@@ -1328,11 +1384,6 @@ export function BookEditor({
         ) {
             errors.totalPages = '기존 기록의 쪽수보다 작게 설정할 수 없어요.';
         }
-        setSpineText((old) => ({
-            title: result.title || old.title,
-            author: result.author || old.author,
-            publisher: result.publisher || old.publisher,
-        }));
         if (book && totalPages > 0 && (book.currentPage ?? 0) > totalPages)
             errors.totalPages = '현재 쪽수보다 작게 설정할 수 없어요.';
         if (Object.keys(errors).length) {
@@ -1347,7 +1398,6 @@ export function BookEditor({
         if (isbn) await findIsbnDimensions(isbn);
         const body = {
             title,
-            if (name === 'isbn') continue;
             author,
             totalPages,
             isbn: editionIsbn(isbn) || null,
@@ -1954,9 +2004,8 @@ export function EntryEditor({
         );
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
-        const form = event.currentTarget;
-        const read = formValues(form);
-        const errors = controlIssues(form);
+        const read = formValues(event.currentTarget);
+        const errors = controlIssues(event.currentTarget);
         const text = read('text').trim();
         const page = read('page') ? Number(read('page')) : null;
         const date = read('date');
