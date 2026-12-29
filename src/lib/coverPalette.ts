@@ -149,4 +149,3 @@ export function loadCoverPalette(url: string, crop?: ImageCrop): Promise<string[
     paletteLoads.set(key, result);
     return result;
 }
-
