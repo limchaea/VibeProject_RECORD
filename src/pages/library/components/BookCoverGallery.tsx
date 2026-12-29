@@ -6,6 +6,7 @@ import { BookCoverImage } from '../../../components/BookCoverImage';
 import { bookImageCandidates, highResolutionBookImage, imageCrop } from '../../../lib/bookImages';
 import { api } from '../../../lib/api';
 import type { ImageCrop } from '../../../types';
+import { extractCoverColor } from '../../../lib/coverPalette';
 import '../css/book-cover-gallery.css';
 
 const panelColors = [
@@ -30,77 +31,6 @@ function titleInk(color: string) {
     return luminance > 0.3 ? '#10232b' : '#ffffff';
 }
 
-function extractCoverColor(image: HTMLImageElement, crop?: ImageCrop): string | null {
-    try {
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d', { willReadFrequently: true });
-        if (!context) return null;
-
-        canvas.width = 32;
-        canvas.height = 32;
-        const region = crop ?? { x: 0, y: 0, width: 1, height: 1 };
-        context.drawImage(image, region.x * image.naturalWidth, region.y * image.naturalHeight,
-            region.width * image.naturalWidth, region.height * image.naturalHeight, 0, 0, canvas.width, canvas.height);
-        const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
-        const buckets = new Map<string, { r: number; g: number; b: number; count: number; score: number }>();
-
-        for (let i = 0; i < pixels.length; i += 4) {
-            const r = pixels[i];
-            const g = pixels[i + 1];
-            const b = pixels[i + 2];
-            const high = Math.max(r, g, b);
-            const low = Math.min(r, g, b);
-            const saturation = high ? (high - low) / high : 0;
-            const lightness = (high + low) / 2;
-            if (lightness < 30 || lightness > 242) continue;
-
-            const key = `${r >> 4}-${g >> 4}-${b >> 4}`;
-            const bucket = buckets.get(key) ?? { r: 0, g: 0, b: 0, count: 0, score: 0 };
-            bucket.r += r;
-            bucket.g += g;
-            bucket.b += b;
-            bucket.count += 1;
-            bucket.score += 1 + saturation * 1.5;
-            buckets.set(key, bucket);
-        }
-
-        const dominant = [...buckets.values()].sort((a, b) => b.score - a.score)[0];
-        if (!dominant) return null;
-
-        let r = Math.round(dominant.r / dominant.count);
-        let g = Math.round(dominant.g / dominant.count);
-        let b = Math.round(dominant.b / dominant.count);
-        const max = Math.max(r, g, b);
-        const min = Math.min(r, g, b);
-        const delta = max - min;
-        let h = 0;
-        let s = max === 0 ? 0 : delta / max;
-        let l = (max + min) / 510;
-
-        if (delta) {
-            if (max === r) h = ((g - b) / delta) % 6;
-            else if (max === g) h = (b - r) / delta + 2;
-            else h = (r - g) / delta + 4;
-            h *= 60;
-            if (h < 0) h += 360;
-        }
-
-        s = Math.min(0.5, Math.max(0.2, s * 0.72));
-        l = Math.min(0.76, Math.max(0.52, l + 0.18));
-        const chroma = (1 - Math.abs(2 * l - 1)) * s;
-        const x = chroma * (1 - Math.abs(((h / 60) % 2) - 1));
-        const m = l - chroma / 2;
-        const [rr, gg, bb] =
-            h < 60 ? [chroma, x, 0] : h < 120 ? [x, chroma, 0] : h < 180 ? [0, chroma, x] : h < 240 ? [0, x, chroma] : h < 300 ? [x, 0, chroma] : [chroma, 0, x];
-        r = Math.round((rr + m) * 255);
-        g = Math.round((gg + m) * 255);
-        b = Math.round((bb + m) * 255);
-        return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
-    } catch {
-        // Cross-origin images without CORS permission cannot be sampled by canvas.
-        return null;
-    }
-}
 
 function CoverCard({ book, onSelect }: { book: Book; onSelect: (book: Book) => void }) {
     const urls = bookImageCandidates(book, 'cover');

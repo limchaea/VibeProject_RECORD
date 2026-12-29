@@ -23,7 +23,7 @@ export function shelfTilts(ids: number[], seed: number) {
     return tilts;
 }
 
-export function slotGeometry(width: number, height: number, tilted: boolean | number) {
+export function slotGeometry(width: number, height: number, tilted: boolean | number, artwork = { width, height }) {
     const angle = typeof tilted === 'number' ? tilted : tilted ? -2 : 0;
     const radians = angle * Math.PI / 180, sin = Math.sin(radians), cos = Math.cos(radians);
     const pivot = angle > 0 ? width : 0;
@@ -38,7 +38,10 @@ export function slotGeometry(width: number, height: number, tilted: boolean | nu
     const slotHeight = angle === 0 ? height : -minY;
     return { width: maxX - minX, height: slotHeight, left: -minX - pivot,
         top: slotHeight - height, pivot, angle,
-        polygon: corners.map(p => ({ x: p.x - minX, y: p.y })) };
+        polygon: [
+            rotate(width - artwork.width, 0), rotate(width, 0),
+            rotate(width, -artwork.height), rotate(width - artwork.width, -artwork.height),
+        ].map(p => ({ x: p.x - minX, y: p.y })) };
 }
 type Slot = ReturnType<typeof slotGeometry>;
 
@@ -55,7 +58,7 @@ function edgesAt(points: Point[], y: number) {
 
 // Bounding boxes of leaning books can overlap while their actual faces remain separated.
 export function requiredOffset(a: Slot, b: Slot) {
-    const top = -Math.min(a.height, b.height);
+    const top = Math.max(Math.min(...a.polygon.map(p => p.y)), Math.min(...b.polygon.map(p => p.y)));
     const ys = [top, 0, ...a.polygon.map(p => p.y), ...b.polygon.map(p => p.y)]
         .filter(y => y >= top - 1e-7 && y <= 1e-7);
     let offset = -Infinity;

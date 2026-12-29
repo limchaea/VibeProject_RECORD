@@ -80,7 +80,10 @@ export async function sendChange(method: string, path: string, payload?: object)
       const msg = typeof item?.msg === 'string' ? item.msg.replace(/^Value error, /, '') : ''
       issues[name] = /[가-힣]/.test(msg) ? msg : '입력값을 다시 확인해 주세요.'
     }
-    if (Object.keys(issues).length) throw new RequestProblem(issues)
+    if (Object.keys(issues).length) {
+      if (!issues._form) issues._form = '저장하지 못했어요. 입력 항목을 확인해 주세요.'
+      throw new RequestProblem(issues)
+    }
   }
   throw new RequestProblem({_form: '요청을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.'})
 }

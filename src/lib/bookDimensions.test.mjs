@@ -1,8 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { resolveDimensions, shelfRows, shelfScale, editionCandidates } from './bookDimensions.ts';
+import { resolveDimensions, shelfRows, shelfScale, editionCandidates, shelfBookSize } from './bookDimensions.ts';
 import { fitCrop, resizeFitted } from './imageCrop.ts';
 import { slotGeometry, requiredOffset, packShelf, shelfTilts, TILT_GROUP_SIZE } from './shelfPlacement.ts';
+
+test('physical shelf size is independent of image resolution and crop', () => {
+    const dimensions = { coverWidthMm: 150, coverHeightMm: 210, thicknessMm: 20 };
+    const expected = { width: 10, height: 105, coverWidth: 75 };
+    for (const image of [{ width: 100, height: 2000 }, { width: 500, height: 10000, crop: { width: .5 } }, {}]) {
+        assert.deepEqual(shelfBookSize({ ...dimensions, ...image }, .5), expected);
+    }
+});
 
 test('same edition shares dimensions independently of images and crops', () => {
     const books = [

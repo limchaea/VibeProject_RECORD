@@ -70,6 +70,15 @@ export function shelfScale(dimensions: Iterable<{ coverHeightMm: number }>, avai
     return Math.max(0, Math.min(230 / 210 * .78, availableHeight / maximum));
 }
 
+// Image resolution and crop coordinates never determine the physical slot.
+export function shelfBookSize(dimensions: ReturnType<typeof defaults>, scale: number) {
+    return {
+        height: dimensions.coverHeightMm * scale,
+        width: dimensions.thicknessMm * scale,
+        coverWidth: dimensions.coverWidthMm * scale,
+    };
+}
+
 export function shelfRows<T extends { id: number }>(books: T[], widths: Map<number, number>, available: number, gap: number): T[][] {
     const rows: T[][] = [[]];
     let used = 0;

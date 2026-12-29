@@ -50,3 +50,30 @@ export function checkImageUrl(url: string, spine = false): Promise<boolean> {
     });
 }
 
+const yesSpineHashes = new Set([
+    '8ce49c510667331380923946071031f929a28b028fe337d095861f6d840d0a6e',
+    '3bc59d18c1dc61bc6c4d1358f8d4d61bfebf438a006b149341f183619213d680',
+    'd71273c3aed47eea3d6593d52d72ebb77c5b0fa01403120a5e8839fb05f72fc2',
+]);
+const placeholderChecks = new Map<string, Promise<boolean>>();
+
+/** Verify known provider placeholders by content. A failed CORS check is inconclusive. */
+export function isKnownSpinePlaceholder(url: string, width: number, height: number): Promise<boolean> {
+    let parsed: URL;
+    try { parsed = new URL(url); } catch { return Promise.resolve(false); }
+    if (parsed.hostname !== 'image.yes24.com' || !/^\/goods\/\d+\/SIDE\/(?:S|M|L|XL)$/i.test(parsed.pathname)
+        || !height || Math.abs(width / height - 0.7) > 0.02) return Promise.resolve(false);
+    const cached = placeholderChecks.get(url);
+    if (cached) return cached;
+    const check = (async () => {
+        try {
+            const response = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+            if (!response.ok || !globalThis.crypto?.subtle) return false;
+            const digest = await crypto.subtle.digest('SHA-256', await response.arrayBuffer());
+            const hash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+            return yesSpineHashes.has(hash);
+        } catch { return false; }
+    })();
+    placeholderChecks.set(url, check);
+    return check;
+}
