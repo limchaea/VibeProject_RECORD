@@ -1,42 +1,179 @@
 rules_version = '2';
-
 service cloud.firestore {
   match /databases/{database}/documents {
-    function owns(userId) {
-      return request.auth != null && request.auth.uid == userId;
+    function owns(uid) {
+      return request.auth != null && request.auth.uid == uid;
     }
 
-    match /users/{userId} {
-      allow create, read, update: if owns(userId);
-      // Account deletion must be handled by a trusted server after confirmation.
-      allow delete: if false;
+    function shape(d, required, optional) {
+      return d.keys().hasAll(required.concat(['createdAt', 'updatedAt']))
+        && d.keys().hasOnly(required.concat(optional).concat(['createdAt', 'updatedAt']))
+        && d.createdAt is timestamp && d.updatedAt is timestamp;
+    }
+
+    function creating() {
+      return request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function updating(immutable) {
+      return !request.resource.data.diff(resource.data).affectedKeys()
+        .hasAny(immutable.concat(['createdAt']))
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    function text(v, max) { return v is string && v.size() <= max; }
+    function nonempty(v, max) { return text(v, max) && v.size() > 0; }
+    function integer(v, min, max) { return v is int && v >= min && v <= max; }
+    function maybeInt(v, min, max) { return v == null || integer(v, min, max); }
+    function decimal(v) { return v is number && v >= 0 && v <= 1; }
+    function day(v) {
+      return v is string && v.matches('[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])');
+    }
+    function httpUrl(v) {
+      return text(v, 2000) && v.matches('https?://[^/@\\s?#]+([/?#][^\\s]*)?');
+    }
+    function source(v) {
+      return v is string && (v in ['user', 'yes24', 'national-library', 'legacy']
+        || v.matches('edition:97[89][0-9]{10}'));
+    }
+    function sources(v) {
+      return v is map && v.keys().hasOnly(['coverWidthMm', 'coverHeightMm', 'thicknessMm'])
+        && source(v.get('coverWidthMm', 'legacy'))
+        && source(v.get('coverHeightMm', 'legacy'))
+        && source(v.get('thicknessMm', 'legacy'));
+    }
+    function bookRef(v) { return v is string && v.matches('[A-Za-z0-9_-]{1,128}'); }
+    function liveBook(uid, bookId) {
+      return get(/databases/$(database)/documents/users/$(uid)/books/$(bookId)).data.get('deletedAt', null) == null;
+    }
+    function profile(d) {
+      return shape(d, ['name', 'theme'], [])
+        && text(d.name, 160) && d.theme in ['light', 'dark', 'system'];
+    }
+    function book(d) {
+      return shape(d, ['title', 'author', 'status', 'totalPages', 'design', 'color', 'finished', 'collect', 'favorite'], ['publisher', 'category', 'genre', 'description', 'translator', 'publicationDate', 'series', 'language', 'bookInfo', 'format', 'startDate', 'endDate', 'url', 'playlistUrl', 'coverUrl', 'sideCoverUrl', 'legacyId', 'isbn', 'year', 'currentPage', 'rating', 'customCoverUrl', 'customSideCoverUrl', 'coverWidthMm', 'coverHeightMm', 'thicknessMm', 'dimensionSources', 'deletedAt'])
+        && nonempty(d.title, 250) && nonempty(d.author, 160)
+        && d.status in ['planned', 'reading', 'finished']
+        && integer(d.totalPages, 0, 100000) && integer(d.design, 0, 11)
+        && d.color is string && d.color.matches('#[0-9A-Fa-f]{6}')
+        && d.finished is bool && d.collect is bool && d.favorite is bool
+        && (text(d.get('publisher', ''), 160)
+        && text(d.get('category', ''), 100)
+        && text(d.get('genre', ''), 100)
+        && text(d.get('description', ''), 10000)
+        && text(d.get('translator', ''), 160)
+        && text(d.get('publicationDate', ''), 40)
+        && text(d.get('series', ''), 160)
+        && text(d.get('language', ''), 80)
+        && text(d.get('bookInfo', ''), 1000)
+        && text(d.get('format', ''), 80)
+        && text(d.get('startDate', ''), 40)
+        && text(d.get('endDate', ''), 40)
+        && text(d.get('url', ''), 2000)
+        && text(d.get('playlistUrl', ''), 2000)
+        && text(d.get('coverUrl', ''), 2000)
+        && text(d.get('sideCoverUrl', ''), 2000))
+        && maybeInt(d.get('year', null), 0, 9999)
+        && maybeInt(d.get('currentPage', null), 1, 100000)
+        && maybeInt(d.get('rating', null), 0, 5)
+        && maybeInt(d.get('coverWidthMm', null), 1, 1000)
+        && maybeInt(d.get('coverHeightMm', null), 1, 2000)
+        && maybeInt(d.get('thicknessMm', null), 1, 300)
+        && maybeInt(d.get('legacyId', null), 1, 9007199254740991)
+        && sources(d.get('dimensionSources', {}))
+        && (d.get('isbn', null) == null || (d.isbn is string && d.isbn.matches('97[89][0-9]{10}')))
+        && (d.get('customCoverUrl', null) == null || httpUrl(d.customCoverUrl))
+        && (d.get('customSideCoverUrl', null) == null || httpUrl(d.customSideCoverUrl));
+    }
+    function crop(d) {
+      return shape(d, ['kind', 'url', 'x', 'y', 'width', 'height'], [])
+        && d.kind in ['cover', 'spine'] && httpUrl(d.url)
+        && decimal(d.x) && decimal(d.y) && decimal(d.width) && decimal(d.height)
+        && d.width > 0 && d.height > 0
+        && d.x + d.width <= 1 && d.y + d.height <= 1;
+    }
+    function content(d) {
+      return shape(d, ['content'], ['legacyId', 'legacyEntryId', 'date'])
+        && nonempty(d.content, 20000) && legacy(d) && (d.get('date', null) == null || day(d.date));
+    }
+    function legacy(d) {
+      return maybeInt(d.get('legacyId', null), 1, 9007199254740991)
+        && maybeInt(d.get('legacyEntryId', null), 1, 9007199254740991);
+    }
+    function sentence(d) {
+      return shape(d, ['text', 'category', 'favorite'], ['page', 'thoughts', 'date', 'legacyId', 'legacyEntryId'])
+        && nonempty(d.text, 20000) && text(d.get('thoughts', ''), 20000)
+        && d.category in ['highlight', 'favorite'] && d.favorite is bool
+        && maybeInt(d.get('page', null), 1, 100000) && legacy(d)
+        && (d.get('date', null) == null || day(d.date));
+    }
+    function word(d) {
+      return shape(d, ['bookId', 'word'], ['meaning', 'page', 'sentence', 'legacyId'])
+        && bookRef(d.bookId) && nonempty(d.word, 300)
+        && text(d.get('meaning', ''), 2000) && text(d.get('sentence', ''), 5000)
+        && maybeInt(d.get('page', null), 1, 100000) && legacy(d);
+    }
+    function activity(d) {
+      return shape(d, ['bookId', 'date'], ['title', 'page', 'notes', 'place', 'weather', 'music', 'mood', 'legacyId', 'legacyEntryId'])
+        && bookRef(d.bookId) && day(d.date) && legacy(d)
+        && maybeInt(d.get('page', null), 1, 100000)
+        && text(d.get('title', ''), 250)
+        && text(d.get('notes', ''), 20000)
+        && text(d.get('place', ''), 160)
+        && text(d.get('weather', ''), 100)
+        && text(d.get('music', ''), 240)
+        && text(d.get('mood', ''), 100);
+    }
+
+    match /users/{uid} {
+      allow get: if owns(uid);
+      allow create: if owns(uid) && profile(request.resource.data) && creating();
+      allow update: if owns(uid) && profile(request.resource.data) && updating([]);
 
       match /books/{bookId} {
-        allow read, create, update, delete: if owns(userId);
+        allow read: if owns(uid);
+        allow create: if owns(uid) && book(request.resource.data) && creating()
+          && !request.resource.data.keys().hasAny(['legacyId', 'deletedAt']);
+        allow update: if owns(uid) && book(request.resource.data) && updating(['legacyId'])
+          && resource.data.get('deletedAt', null) == null
+          && (request.resource.data.get('deletedAt', null) == null
+            || (request.resource.data.deletedAt == request.time
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['deletedAt', 'updatedAt'])));
 
-        match /comments/{commentId} {
-          allow read, create, update, delete: if owns(userId);
-        }
-
-        match /sentences/{sentenceId} {
-          allow read, create, update, delete: if owns(userId);
-        }
-
-        match /thoughts/{thoughtId} {
-          allow read, create, update, delete: if owns(userId);
+        match /{collection}/{recordId} {
+          function bookRecord(d) {
+            return (collection == 'comments' && content(d))
+              || (collection == 'thoughts' && content(d))
+              || (collection == 'sentences' && sentence(d))
+              || (collection == 'imageCrops' && crop(d));
+          }
+          allow read, delete: if owns(uid) && collection in ['comments', 'thoughts', 'sentences', 'imageCrops'];
+          allow create: if owns(uid) && bookRecord(request.resource.data) && creating()
+            && !request.resource.data.keys().hasAny(['legacyId', 'legacyEntryId']) && liveBook(uid, bookId);
+          allow update: if owns(uid) && bookRecord(request.resource.data)
+            && updating(['legacyId', 'legacyEntryId', 'kind', 'url']) && liveBook(uid, bookId);
         }
       }
 
-      match /words/{wordId} {
-        allow read, create, update, delete: if owns(userId);
+      match /words/{id} {
+        allow read, delete: if owns(uid);
+        allow create: if owns(uid) && word(request.resource.data) && creating()
+          && !request.resource.data.keys().hasAny(['legacyId'])
+          && liveBook(uid, request.resource.data.bookId);
+        allow update: if owns(uid) && word(request.resource.data) && updating(['bookId', 'legacyId'])
+          && liveBook(uid, request.resource.data.bookId);
       }
-
-      match /readingTracker/{recordId} {
-        allow read, create, update, delete: if owns(userId);
+      match /readingTracker/{id} {
+        allow read, delete: if owns(uid);
+        allow create: if owns(uid) && activity(request.resource.data) && creating()
+          && !request.resource.data.keys().hasAny(['legacyId', 'legacyEntryId'])
+          && liveBook(uid, request.resource.data.bookId);
+        allow update: if owns(uid) && activity(request.resource.data)
+          && updating(['bookId', 'legacyId', 'legacyEntryId'])
+          && liveBook(uid, request.resource.data.bookId);
       }
     }
-
-    // Deny every path not explicitly covered above.
     match /{document=**} {
       allow read, write: if false;
     }
