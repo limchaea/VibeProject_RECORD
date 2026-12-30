@@ -45,7 +45,8 @@ service cloud.firestore {
     }
     function bookRef(v) { return v is string && v.matches('[A-Za-z0-9_-]{1,128}'); }
     function liveBook(uid, bookId) {
-      return get(/databases/$(database)/documents/users/$(uid)/books/$(bookId)).data.get('deletedAt', null) == null;
+      let path = /databases/$(database)/documents/users/$(uid)/books/$(bookId);
+      return exists(path) && getAfter(path).data.get('deletedAt', null) == null;
     }
     function profile(d) {
       return shape(d, ['name', 'theme'], [])
