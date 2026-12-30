@@ -184,6 +184,13 @@ Library가 계속 로딩되면 FastAPI의 `/api/health`와 Vite Proxy의 `/api/h
 
 - 페이지 지연 로딩으로 Calendar에 있던 Book Lookup CSS가 도서 편집 모달을 먼저 열 때 빠졌습니다. 검색 컨트롤과 결과 목록 스타일을 모달 CSS로 옮겼습니다. 당시 Vite 빌드와 diff 검사는 통과했으며 최신 브라우저 회귀 검증은 남아 있습니다.
 
+### Phase 2.5 · 개발 의존성 보안 업데이트
+
+- 네트워크에 노출된 Vite 개발 서버의 코드 실행 위험과 esbuild 개발 서버의 교차 출처 응답 노출 문제를 반영해 Vite 5.4.21을 보안 수정이 포함된 6.4.6으로 올렸습니다. 전이 의존성 esbuild는 0.21.5에서 0.25.12로 갱신했습니다. 이 버전의 설치 스크립트만 기존 허용 목록에서 교체했으며, 다른 직접 의존성 버전은 유지했습니다. [Vite 권고](https://github.com/advisories/GHSA-p4f5-76q4-ffq7) · [esbuild 권고](https://github.com/advisories/GHSA-67mh-4wv8-2f99)
+- 업데이트 후 `npm audit`와 `npm audit --omit=dev` 모두 0건입니다. 프런트엔드 13개, 임시 SQLite를 사용한 백엔드 62개, 데모 Emulator 규칙 38개가 통과했습니다. TypeScript 검사와 Vite 프로덕션 빌드도 통과했습니다.
+- 초기 메인 JS는 343.21 → 345.48 kB(약 +0.66%), gzip은 90.38 → 91.13 kB(약 +0.83%)입니다. 페이지·모달 코드 분할은 유지됐으며 실제 로딩 시간은 비교하지 않았습니다.
+- 격리 게스트 브라우저에서 주요 페이지, ISBN이 숨겨진 Book Detail, Calendar 방문 전후 New Book 검색창, 책장 호버 활성화, 단색 대체 책등, 이미지 편집 및 크롭 컨트롤을 확인했습니다. 그라데이션 책등의 실화면, 크롭 적용·저장 전체 흐름, 실제 Firebase 로그인·운영 배포는 미검증입니다. Vite 지원 범위와 감사 결과는 후속 의존성 변경 때 다시 확인합니다.
+
 ## 테스트 및 검증
 
 인증 방식 변경 당시 백엔드 전체 43개(인증 9개 포함), 프런트엔드 6개 테스트가 통과했습니다. TypeScript 검사, Vite 빌드, `git diff --check`도 통과했습니다. 격리된 FastAPI·Vite Proxy에서 게스트, 잘못된 인증 헤더 차단, 로그아웃을 확인했고 Google 공개 인증서 서버는 HTTP 200을 반환했습니다.
