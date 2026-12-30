@@ -237,7 +237,20 @@ Vite 개발 서버는 `/api/` 요청을 `http://127.0.0.1:8000`으로 전달합�
 
 Firebase 인증은 `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`를 사용합니다. 서버는 `FIREBASE_PROJECT_ID` 또는 `VITE_FIREBASE_PROJECT_ID`를 사용합니다. 두 값이 모두 있으면 일치해야 합니다. Render에서는 서버용 `FIREBASE_PROJECT_ID`를 명시하는 것을 권장합니다. 공개 인증서 조회를 위한 네트워크 연결이 필요하며 ADC와 서비스 계정 키는 필요하지 않습니다. Firebase 콘솔에서 이메일·비밀번호 및 Google 로그인과 승인 도메인을 설정하세요. 실제 환경 변수와 토큰은 저장소에 포함하지 마세요.
 
-Firebase P0 데이터 이전의 현행 필드 대응과 미결정 사항은 [P0 데이터 이전 안내](docs/p0-data-migration.md)를 참고하세요. Firestore 보안 규칙 초안은 `firestore.rules`에 있습니다. 실제 Firebase 프로젝트에 게시하기 전 Emulator 또는 Rules Playground로 검증해야 합니다.
+Firebase P0 데이터 이전의 현행 필드 대응과 미결정 사항은 [P0 데이터 이전 안내](docs/p0-data-migration.md)를 참고하세요. Firestore 보안 규칙 초안은 `firestore.rules`에 있습니다. Phase 2 설계와 로컬 Emulator 검증을 완료했습니다. 운영 적용은 별도 단계입니다. 현재 개인 데이터는 SQLite에 저장되고 Firestore 읽기·쓰기는 Phase 3에서 연동합니다.
+
+### Firestore Emulator와 보안 규칙 테스트
+
+Node 26.13.1, npm 11.20.0, Firebase CLI 15.39.0, Temurin 21.0.13.1에서 검증했습니다. Java와 Firebase CLI를 PATH에 둡니다. 규칙 테스트는 Firebase SDK 13.5.0과 호환되는 `@firebase/rules-unit-testing@6.0.0` 및 기존 `node --test`를 사용합니다.
+
+```powershell
+npm run test:firestore
+firebase emulators:start --only firestore --project demo-re-cord --config firebase.emulator.json
+```
+
+첫 명령은 `demo-re-cord`의 로컬 Firestore(`127.0.0.1:8080`)만 시작해 규칙을 명시적으로 로드하고, 테스트 전후 데이터 초기화 및 자동 종료를 처리합니다. 두 번째 명령은 수동 실행이며 UI는 http://127.0.0.1:4000 에서 열고 Ctrl+C로 종료합니다.
+
+Phase 2-C에서 규칙 테스트 38개, 프런트엔드 13개, 백엔드 62개, TypeScript 검사와 Vite 빌드가 통과했습니다. 도서에 삭제 표시를 하면서 같은 일괄 쓰기로 하위 기록을 추가할 수 있던 문제는 쓰기 이후 부모 상태 검사로 수정했습니다. 운영 규칙·복합 인덱스와 실제 브라우저 흐름은 별도 검증 대상입니다.
 
 ## Roadmap
 
@@ -261,9 +274,10 @@ Firebase P0 데이터 이전의 현행 필드 대응과 미결정 사항은 [P0 
 
 ### Phase 2. Cloud Firestore 설계
 
-- [x] 사용자별 문서 구조와 접근 권한 초안 작성
-- [x] Firestore 보안 규칙 초안 작성
-- [ ] 규칙 검증 및 운영 적용
+- [x] Phase 2-A · UID별 데이터 구조, 필드 매핑, 보안 규칙 및 이전 설계 정리
+- [x] Phase 2-B · demo-re-cord에서 Firestore Emulator 기동, UI HTTP 200, 정상 종료 확인
+- [x] Phase 2-C · 로컬 보안 규칙 38개 및 기존 회귀 테스트 75개(프런트엔드 13개, 백엔드 62개) 통과
+- [ ] 운영 Firebase 규칙·복합 인덱스 및 실제 브라우저 흐름 검증
 
 ### Phase 3. 하이브리드 데이터 연동
 
