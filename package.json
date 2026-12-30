@@ -6,7 +6,8 @@
         "dev": "vite",
         "dev:backend": "python -m uvicorn backend.main:app --port 8000",
         "dev:all": "concurrently -k -n FRONTEND,BACKEND \"npm run dev\" \"npm run dev:backend\"",
-        "build": "vite build"
+        "build": "vite build",
+        "test:firestore": "firebase emulators:exec --only firestore --project demo-re-cord --config firebase.emulator.json \"node --test tests/firestore.rules.test.mjs\""
     },
     "dependencies": {
         "firebase": "^13.5.0",
